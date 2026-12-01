@@ -42,7 +42,16 @@
   </section>
   <section class="panneau" id="lus" data-panneau="lus" aria-labelledby="titre-lus" hidden>
     <h1 id="titre-lus">Déjà lus</h1>
-    <p class="vide">Tes lectures apparaîtront ici.</p>
+    <form class="recherche" role="search" data-lus-recherche hidden>
+      <label for="champ-lus">Chercher dans mes lectures</label>
+      <div class="recherche-ligne">
+        <input id="champ-lus" name="q" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="Un titre, un auteur…">
+        <button type="submit">Chercher</button>
+      </div>
+    </form>
+    <p class="vide" data-lus-vide hidden>Tes lectures apparaîtront ici. Touche « Je l’ai lu » sur un livre de ta liste ou sur sa fiche.</p>
+    <p class="etat" data-lus-etat aria-live="polite"></p>
+    <ul class="resultats" data-lus-resultats></ul>
   </section>
 </main>
 
@@ -77,6 +86,7 @@
     </div>
   </div>
   <div class="fiche-actions" data-fiche-actions></div>
+  <div class="fiche-lu" data-fiche-lu></div>
   <div class="fiche-resume" data-fiche-resume></div>
   <p class="provenance" data-fiche-provenance></p>
 </dialog>
@@ -88,7 +98,15 @@
   <button type="button" class="feuille-retirer" data-feuille-retirer>Retirer de ma liste</button>
   <button type="button" class="feuille-annuler" data-feuille-annuler>Annuler</button>
 </dialog>
+
+<dialog class="feuille" data-feuille-avis aria-labelledby="feuille-avis-titre">
+  <h2 id="feuille-avis-titre">Tu as aimé ?</h2>
+  <p class="feuille-livre" data-feuille-avis-livre></p>
+  <div class="feuille-choix" data-feuille-avis-choix></div>
+  <button type="button" class="feuille-annuler" data-feuille-avis-plus-tard>Je le dirai plus tard</button>
+</dialog>
 <script type="module" src="/chercher.js"></script>
 <script type="module" src="/liste.js"></script>
+<script type="module" src="/lus.js"></script>
 </body>
 </html>

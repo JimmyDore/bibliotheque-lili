@@ -2,6 +2,7 @@
 // feuille à gros boutons qui change le statut d'un livre.
 import { STATUTS, libelleStatut, texteEtat, api, annoncerEtat } from './etat.js';
 import { carte } from './chercher.js';
+import { jeLaiLu } from './lus.js';
 
 const panneau = document.querySelector('[data-panneau="liste"]');
 const groupes = panneau.querySelector('[data-liste-groupes]');
@@ -65,18 +66,23 @@ window.addEventListener('popstate', () => {
   if (feuille.open) feuille.close();
 });
 
-// Actions de la fiche selon l'état du livre.
+// Actions de la fiche selon l'état du livre. Un livre lu a les siennes (lus.js).
 let livreFiche = null;
 function poserActions(livre) {
   livreFiche = livre;
+  const lu = bouton('📖 Je l’ai lu', 'action-secondaire', () => jeLaiLu(livre));
+  if (livre.etat?.lu) {
+    actions.replaceChildren();
+    return;
+  }
   if (!livre.etat?.liste) {
-    actions.replaceChildren(bouton('＋ Ajouter à ma liste', 'action-principale', () => ajouter(livre)));
+    actions.replaceChildren(bouton('＋ Ajouter à ma liste', 'action-principale', () => ajouter(livre)), lu);
     return;
   }
   const marque = document.createElement('p');
   marque.className = 'fiche-etat';
   marque.textContent = texteEtat(livre.etat);
-  actions.replaceChildren(marque, bouton('Changer le statut', 'action-secondaire', () => ouvrirFeuille(livre)));
+  actions.replaceChildren(marque, bouton('Changer le statut', 'action-secondaire', () => ouvrirFeuille(livre)), lu);
 }
 document.addEventListener('fiche-ouverte', ({ detail }) => poserActions(detail));
 
@@ -84,7 +90,13 @@ document.addEventListener('fiche-ouverte', ({ detail }) => poserActions(detail))
 function ligne(livre) {
   const li = carte(livre);
   li.classList.add('envie');
-  li.append(bouton(`${libelleStatut(livre.etat.liste.statut)} · changer`, 'envie-statut', () => ouvrirFeuille(livre)));
+  const boutons = document.createElement('div');
+  boutons.className = 'envie-boutons';
+  boutons.append(
+    bouton('📖 Je l’ai lu', 'envie-statut', () => jeLaiLu(livre)),
+    bouton(`${libelleStatut(livre.etat.liste.statut)} · changer`, 'envie-statut', () => ouvrirFeuille(livre)),
+  );
+  li.append(boutons);
   return li;
 }
 

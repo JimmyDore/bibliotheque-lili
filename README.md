@@ -44,6 +44,8 @@ serveur/   Node + Hono + node:sqlite
   envies.mjs     Ma liste : les envies d'un compte et leur statut
   etat-compte.mjs  état d'un livre pour le compte connecté, joint à chaque livre renvoyé
   routes-liste.mjs  /api/liste
+  lectures.mjs   Déjà lus : les lectures d'un compte (avis, petit mot, « à trier »)
+  routes-lus.mjs /api/lus
   enregistrements/  vraies réponses des sources, rejouées par les tests
   banc.mjs       banc de test partagé (serveur en mémoire)
   *.test.mjs     tests, à côté du code
@@ -73,9 +75,16 @@ Chacune rend `{ livres: [{ cle, editions, livre }], erreurs: ['apple', …] }`. 
 
 Côté HTTP : `GET /api/chercher?q=…`, `?titre=…&auteur=…`, `?auteur=…` ; `GET /api/livres/:id` ; `GET /api/livres/:id/couverture` (téléchargée une fois et gardée en base, sinon dessinée).
 
-Chaque livre renvoyé (recherche, fiche, Ma liste) porte `etat`, l'état du compte connecté : `{ liste: { statut, ajoute_le } | null }`. `avecEtat(db, compteId, livres)` (serveur/etat-compte.mjs) le calcule pour une liste de livres en une requête ; une nouvelle notion du compte (Déjà lus…) s'y ajoute comme une clé de plus. Côté front, `texteEtat(etat)` (app/etat.js) le dit en mots.
+Chaque livre renvoyé (recherche, fiche, Ma liste, Déjà lus) porte `etat`, l'état du compte connecté : `{ liste: { statut, ajoute_le } | null, lu: { avis, mot, ajoute_le, a_trier } | null }`. `avecEtat(db, compteId, livres)` (serveur/etat-compte.mjs) le calcule pour une liste de livres en une requête ; une nouvelle notion du compte s'y ajoute comme une clé de plus. Côté front, `texteEtat(etat)` (app/etat.js) le dit en mots (« Déjà lu ✓ · ❤️ », « Dans ma liste · trouvé »).
 
 Ma liste : `GET /api/liste` (rangée par statut, « à chercher » d'abord, puis du plus récent au plus ancien) ; `PUT /api/liste/:id` ajoute le livre « à chercher » sans toucher au statut s'il y est déjà, ou change son statut avec `{ "statut": "a-chercher" | "trouve" | "telecharge" | "introuvable" }` ; `DELETE /api/liste/:id` le retire. PUT et DELETE rendent `{ id, etat }`.
+
+Déjà lus : une lecture a un avis (`aime`, `bof` ou `null` pour non noté), un petit mot, une date d'ajout et l'indicateur `a_trier` (lecture importée pas encore vue sur l'écran de tri).
+- `GET /api/lus?q=…` : les lectures, de la plus récente à la plus ancienne (date d'ajout) ; `q` filtre sur titre, auteur et série, sans accents ni majuscules.
+- `PUT /api/lus/:id` sans corps : « Je l'ai lu ». La lecture est créée sans doublon, le livre quitte Ma liste, et une lecture à trier devient triée. Avec `{ avis }` et/ou `{ mot }`, règle la lecture (créée au besoin) : `avis: null` retire l'avis, un mot vide l'efface, une clé absente n'est pas touchée. Un avis trie la lecture ; le mot seul, non.
+- `DELETE /api/lus/:id` supprime la lecture ; `POST /api/lus/:id/pas-encore-lu` la retire et remet le livre dans Ma liste « téléchargé » (404 si le livre n'est pas lu).
+
+Côté serveur (serveur/lectures.mjs), pour l'import et l'écran de tri : `ajouterLecture(db, compteId, livreId, { quand, aTrier })` crée une lecture si elle n'existe pas, sans toucher Ma liste ni une lecture existante, et rend vrai si elle l'a créée ; `noterLecture`, `pasEncoreLu`, `marquerLu`, `supprimerLecture` et `enTransaction` (SAVEPOINT, s'imbrique) font le reste.
 
 ### Tests
 

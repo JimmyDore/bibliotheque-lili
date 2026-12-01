@@ -78,6 +78,20 @@ CREATE TABLE IF NOT EXISTS envies (
   maj_le    TEXT    NOT NULL,
   PRIMARY KEY (compte_id, livre_id)
 );
+
+-- Une lecture : un livre lu par un compte (voir serveur/lectures.mjs). L'avis
+-- vaut 'aime', 'bof' ou NULL (non noté). « a_trier » marque une lecture
+-- importée que le compte n'a pas encore vue sur l'écran de tri.
+CREATE TABLE IF NOT EXISTS lectures (
+  compte_id INTEGER NOT NULL REFERENCES comptes(id) ON DELETE CASCADE,
+  livre_id  INTEGER NOT NULL REFERENCES livres(id) ON DELETE CASCADE,
+  avis      TEXT    CHECK (avis IN ('aime', 'bof')),
+  mot       TEXT,
+  a_trier   INTEGER NOT NULL DEFAULT 0,
+  ajoute_le TEXT    NOT NULL,
+  maj_le    TEXT    NOT NULL,
+  PRIMARY KEY (compte_id, livre_id)
+);
 `;
 
 /** @param {string} chemin fichier de la base, ou ':memory:' pour les tests */

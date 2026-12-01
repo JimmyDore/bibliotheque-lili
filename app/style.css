@@ -403,3 +403,111 @@ main {
 .envie .resultat-etat {
   display: none;
 }
+
+/* Ma liste : « Je l'ai lu » à côté du statut */
+.envie-boutons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* Déjà lus : l'avis en un geste, sous chaque livre et dans la fiche */
+.lecture {
+  display: grid;
+  gap: 6px;
+}
+
+.avis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.lecture .avis {
+  justify-content: flex-end;
+}
+
+.avis-bouton,
+.action-discrete {
+  min-height: var(--cible);
+  padding: 0 16px;
+  font: inherit;
+  font-weight: 700;
+  color: var(--encre);
+  background: #fffdf8;
+  border: 2px solid #d9c3a0;
+  border-radius: 12px;
+}
+
+.avis-bouton[aria-pressed='true'] {
+  color: #fffdf8;
+  background: var(--terracotta);
+  border-color: var(--terracotta);
+}
+
+.action-discrete {
+  color: var(--encre-douce);
+  background: transparent;
+  border-color: transparent;
+  text-decoration: underline;
+}
+
+.avis-bouton:focus-visible,
+.action-discrete:focus-visible,
+.petit-mot textarea:focus-visible {
+  outline: 3px solid var(--terracotta);
+  outline-offset: 2px;
+}
+
+/* Dans Déjà lus, les boutons d'avis disent déjà l'avis. */
+.lecture .resultat-etat {
+  display: none;
+}
+
+.fiche-lu {
+  display: grid;
+  gap: 14px;
+  margin: 0 0 20px;
+}
+
+.fiche-lu:empty {
+  display: none;
+}
+
+.fiche-lu .fiche-etat,
+.fiche-lu .fiche-actions {
+  margin: 0;
+}
+
+.fiche-lu .fiche-etat {
+  justify-self: start;
+}
+
+.petit-mot {
+  display: grid;
+  gap: 8px;
+}
+
+.petit-mot label {
+  font-weight: 700;
+}
+
+.petit-mot textarea {
+  width: 100%;
+  padding: 12px;
+  font: inherit;
+  color: var(--encre);
+  background: #fffdf8;
+  border: 2px solid #d9c3a0;
+  border-radius: 12px;
+  resize: vertical;
+}
+
+.petit-mot button {
+  justify-self: start;
+}
+
+.petit-mot .etat {
+  margin: 0;
+}
