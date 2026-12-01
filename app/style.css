@@ -511,3 +511,46 @@ main {
 .petit-mot .etat {
   margin: 0;
 }
+
+/* Hors connexion (hors-ligne.js) : bandeau sous l'en-tête, actions grisées
+   (tout élément marqué data-action), bulle passagère au-dessus des onglets. */
+.bandeau-hors-ligne {
+  margin: 0 20px 8px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--papier-fonce);
+  color: var(--encre-douce);
+  font-size: 17px;
+}
+
+.bandeau-hors-ligne[hidden],
+.bulle[hidden] {
+  display: none;
+}
+
+[data-hors-ligne] [data-action] {
+  opacity: 0.45;
+  filter: grayscale(0.7);
+  cursor: not-allowed;
+}
+
+[data-hors-ligne] form[data-action] {
+  opacity: 1;
+  filter: none;
+}
+
+.bulle {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  bottom: calc(var(--hauteur-barre) + env(safe-area-inset-bottom) + 12px);
+  z-index: 10;
+  max-width: 36rem;
+  margin: 0 auto;
+  padding: 14px 18px;
+  border-radius: 14px;
+  background: var(--encre);
+  color: #fffdf8;
+  font-size: 18px;
+  box-shadow: 0 6px 20px rgba(59, 42, 32, 0.25);
+}

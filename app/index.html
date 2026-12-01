@@ -7,9 +7,15 @@
   <meta name="theme-color" content="#fbf5e9">
   <title>La bibliothèque de Lili</title>
   <link rel="icon" href="/chat.svg" type="image/svg+xml">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icones/apple-touch-icon.png">
   <link rel="stylesheet" href="/theme.css">
   <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/installation.css">
+  <script type="module" src="/pwa.js"></script>
+  <script type="module" src="/hors-ligne.js"></script>
   <script type="module" src="/app.js"></script>
+  <script type="module" src="/installation.js"></script>
 </head>
 <body>
 <header class="entete">
@@ -24,11 +30,11 @@
   </section>
   <section class="panneau" id="chercher" data-panneau="chercher" aria-labelledby="titre-chercher" hidden>
     <h1 id="titre-chercher">Chercher</h1>
-    <form class="recherche" role="search" data-recherche>
+    <form class="recherche" role="search" data-recherche data-action>
       <label for="champ-recherche">Un titre ou un auteur</label>
       <div class="recherche-ligne">
         <input id="champ-recherche" name="q" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="Bussi, Nymphéas noirs…" required>
-        <button type="submit">Chercher</button>
+        <button type="submit" data-action>Chercher</button>
       </div>
     </form>
     <p class="etat" data-etat aria-live="polite"></p>
@@ -95,7 +101,7 @@
   <h2 id="feuille-titre">Où en est ce livre ?</h2>
   <p class="feuille-livre" data-feuille-livre></p>
   <div class="feuille-choix" data-feuille-choix></div>
-  <button type="button" class="feuille-retirer" data-feuille-retirer>Retirer de ma liste</button>
+  <button type="button" class="feuille-retirer" data-feuille-retirer data-action>Retirer de ma liste</button>
   <button type="button" class="feuille-annuler" data-feuille-annuler>Annuler</button>
 </dialog>
 
