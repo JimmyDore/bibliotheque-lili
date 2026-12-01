@@ -43,7 +43,8 @@ export function candidatsDuCompte(db, compteId) {
                  WHERE livres.serie IS NOT NULL AND livres.tome IS NOT NULL AND lower(s.serie) = lower(livres.serie)
                    AND lower(s.auteur) = lower(livres.auteur) AND s.tome > livres.tome), livres.annee)) AS annee,
               c.sous_genre AS sousGenre, c.chats, c.jeunesse, c.resume AS resumeReecrit,
-              (SELECT json_group_array(json_object('editeur', e.editeur, 'collection', e.collection, 'infos', json(e.infos)))
+              (SELECT json_group_array(json_object('source', e.source, 'editeur', e.editeur, 'collection', e.collection,
+                                                   'annee', e.annee, 'infos', json(e.infos)))
                  FROM editions e WHERE e.livre_id = livres.id) AS editions
        FROM reserve r
        JOIN livres ON livres.id = r.livre_id

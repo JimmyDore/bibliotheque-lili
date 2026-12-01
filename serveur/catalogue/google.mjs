@@ -41,6 +41,8 @@ function lire(json, demande) {
         couverture: v.imageLinks?.thumbnail?.replace(/^http:/, 'https:').replace(/&edge=curl/, '') ?? null,
         infos: {
           sousTitre: v.subtitle ?? null,
+          // AAAA, AAAA-MM ou AAAA-MM-JJ : la date la plus précise que Google donne.
+          date: /^\d{4}(-\d\d){0,2}$/.test(v.publishedDate ?? '') ? v.publishedDate : null,
           genres: v.categories ?? [],
           note: v.averageRating ?? null,
           nbNotes: v.ratingsCount ?? null,

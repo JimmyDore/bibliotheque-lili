@@ -70,6 +70,55 @@ test('une réédition ne passe pas pour une nouveauté : l’année retenue est 
   }
 });
 
+test('une nouveauté a paru dans les 18 derniers mois, au jour près quand la source donne la date', async () => {
+  const n = await bancNuit({ enregistrements: ['auteur-mc-beaton'], app: { famillesCollecte: ['auteurs-lus'] } });
+  const [beaton1, beaton2] = await n.livresDe('M.C. Beaton');
+  await n.lu(beaton1.id, 'aime');
+  await n.lu(beaton2.id, 'aime');
+  await n.b.app.collecte();
+  // Apple Books donne le 4 juin 2025 pour le tome 36 d'Agatha Raisin.
+  const titre = "Drôles d'oiseaux";
+  n.b.regler('2026-11-30T09:00:00Z');
+  const fin = new Map((await n.toutes()).map((s) => [s.titre, s.raison]));
+  assert.equal(fin.get(titre), 'Le nouveau M.C. Beaton', 'moins de 18 mois le 30 novembre 2026');
+  // Le lendemain du jour où les 18 mois sont passés, ce n'est plus une nouveauté (même année 2025).
+  n.b.regler('2027-01-05T09:00:00Z');
+  const apres = new Map((await n.toutes()).map((s) => [s.titre, s.raison]));
+  assert.equal(apres.get(titre), 'Encore un M.C. Beaton');
+});
+
+test('un vieux roman réédité en poche n’est pas une nouveauté, même catalogué cette année', async () => {
+  const fetch = rejouer('auteur-donna-leon', 'collecte-familles');
+  const n = await bancNuit({ fetch });
+  for (const l of (await n.livresDe('Donna Leon')).slice(0, 12)) await n.lu(l.id, 'aime');
+  n.b.regler('2026-12-13T02:30:00Z');
+  await n.b.app.collecteNocturne.passer();
+  n.b.regler('2026-12-13T08:00:00Z');
+  const suggestions = await n.toutes();
+  const poche = /poche|^points$|^10-18$/i;
+  // La bibliothèque ambulante des Appalaches (paru en 2019) chez Charleston
+  // poche : la BnF, interrogée sur ses notices récentes, n'en connaît que
+  // l'édition de 2026. Pareil pour un 10/18 de 2026.
+  for (const [titre, editeur] of [
+    ['La bibliothèque ambulante des Appalaches', 'Charleston poche'],
+    ['Nos âmes sombres', '10-18'],
+  ]) {
+    const s = suggestions.find((x) => x.titre === titre);
+    assert.ok(s, `${titre} est suggéré`);
+    const f = await n.lire(`/api/livres/${s.id}`);
+    assert.deepEqual(f.editions.map((e) => [e.editeur, e.annee]), [[editeur, 2026]]);
+    assert.notEqual(s.critere, 'nouveaute', `${titre} : ${s.raison}`);
+  }
+  // Aucun poche n'est présenté comme une nouveauté.
+  const nouveautes = suggestions.filter((x) => x.critere === 'nouveaute');
+  for (const s of nouveautes) {
+    const f = await n.lire(`/api/livres/${s.id}`);
+    assert.ok(!f.editions.some((e) => poche.test(e.editeur ?? '')), `${s.titre} : ${JSON.stringify(f.editions)}`);
+  }
+  // Une vraie nouveauté en grand format le reste.
+  assert.equal(suggestions.find((s) => s.titre === 'Le chat de Montaigne')?.critere, 'nouveaute');
+});
+
 test('la collecte se lance seule chaque nuit à l’heure de Paris, une fois par nuit, été comme hiver', async () => {
   const n = await bancNuit({ enregistrements: ['auteur-mc-beaton'], app: { famillesCollecte: ['auteurs-lus'], heureCollecte: '03:30' } });
   const [beaton] = await n.livresDe('M.C. Beaton');

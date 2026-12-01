@@ -34,6 +34,8 @@ function lire(json, demande) {
       resume: r.description ?? null,
       couverture: r.artworkUrl100?.replace(/\/\d+x\d+bb\.(\w+)$/, '/600x600bb.$1') ?? null,
       infos: {
+        // Le jour de sortie (AAAA-MM-JJ), pour compter les 18 mois d'une nouveauté.
+        date: /^\d{4}-\d\d-\d\d/.test(r.releaseDate ?? '') ? r.releaseDate.slice(0, 10) : null,
         genres: (r.genres ?? []).filter((g) => g !== 'Livres'),
         note: r.averageUserRating ?? null,
         nbNotes: r.userRatingCount ?? null,
