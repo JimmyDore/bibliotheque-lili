@@ -5,7 +5,7 @@
 //   npm run compte -- liste
 //   npm run compte -- amorce <id> "Auteur" ["Auteur"…]
 //
-// En production : ssh hetzner docker exec bibliotheque-lili-web npm run compte -- …
+// En production : ssh hetzner docker exec library-web npm run compte -- …
 // L'URL de connexion (qui contient le code) n'est qu'affichée : elle n'est
 // écrite nulle part ailleurs, et la base n'en garde que le sha256.
 import { pathToFileURL } from 'node:url';
