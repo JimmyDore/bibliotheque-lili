@@ -59,14 +59,27 @@ test('la commande importe tout « à trier », fait choisir les lignes douteuses
   assert.equal((await lus()).length, 4);
 });
 
-test('une ligne passée reste pour la prochaine fois ; sans revue, les lignes douteuses attendent', async () => {
+test('une ligne passée en revue reste pour la prochaine fois', async () => {
   const { lili, fetch, lus } = await bancCommande();
   const lignes = LIGNES.slice(0, 3);
   const bilan = await importer({ base: BASE, code: lili.code, lignes, fetch, decider: async () => null, journal: () => {} });
   assert.deepEqual(bilan, { importes: 1, inconnus: 0, aRetenter: [], passes: [lignes[1], lignes[2]], dejaFaits: 0 });
-  const sansRevue = await importer({ base: BASE, code: lili.code, lignes, fetch, journal: () => {} });
-  assert.deepEqual(sansRevue.passes, [lignes[1], lignes[2]]);
   assert.equal((await lus()).length, 1);
+});
+
+test('sans revue, une ligne douteuse ou introuvable est importée comme livre inconnu, jamais abandonnée', async () => {
+  const { lili, fetch, lus } = await bancCommande();
+  const lignes = LIGNES.slice(0, 3);
+  const bilan = await importer({ base: BASE, code: lili.code, lignes, fetch, journal: () => {} });
+  assert.deepEqual(bilan, { importes: 3, inconnus: 2, aRetenter: [], passes: [], dejaFaits: 0 });
+  const livres = await lus();
+  assert.deepEqual(livres.map((l) => l.titre).sort(), ["D'autres printemps", 'La tombe de sa mere', 'Les fantômes du Finistère']);
+  assert.ok(livres.every((l) => l.etat.lu.a_trier));
+
+  // Relance : rien n'est recréé.
+  const relance = await importer({ base: BASE, code: lili.code, lignes, fetch, journal: () => {} });
+  assert.deepEqual(relance, { importes: 0, inconnus: 0, aRetenter: [], passes: [], dejaFaits: 3 });
+  assert.equal((await lus()).length, 3);
 });
 
 test('un mauvais code est refusé avant tout import', async () => {

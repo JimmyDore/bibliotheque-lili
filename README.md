@@ -26,7 +26,7 @@ pbpaste | npm run carte -- --sortie <dossier>
 # Import des lectures depuis les noms de fichiers Kindle (fichier hors du repo) :
 npm run import -- ~/Documents/bibliotheque-lili-donnees/fichiers.txt                  # production
 npm run import -- <fichier> --url http://localhost:8787                              # instance locale
-npm run import -- <fichier> --sans-revue                                             # aucune question
+npm run import -- <fichier> --sans-revue                                             # aucune question : douteux et introuvables gardés comme inconnus
 ```
 
 La carte sort par défaut dans `~/Documents/bibliotheque-lili-donnees/carte/`, jamais dans le repo : un PDF A6 recto-verso, une feuille A4 avec traits de coupe (imprimer en taille réelle, recto-verso bord long) et deux aperçus PNG. Le QR code de chaque PDF est relu après coup ; s'il ne redonne pas l'URL, la commande échoue.

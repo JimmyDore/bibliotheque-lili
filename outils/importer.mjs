@@ -3,7 +3,7 @@
 //
 //   npm run import -- <fichier.txt>                          production
 //   npm run import -- <fichier.txt> --url http://localhost:8787
-//   npm run import -- <fichier.txt> --sans-revue             ne pose aucune question
+//   npm run import -- <fichier.txt> --sans-revue             aucune question : douteux et introuvables gardés comme inconnus
 //
 // Le fichier a une ligne par livre : un nom de fichier (« Titre - Auteur.mobi »),
 // « Titre - Auteur », ou le titre seul. Il reste hors du repo. Le code du compte
@@ -54,7 +54,7 @@ async function connecter({ base, code, fetch }) {
  * @param {string[]} o.lignes
  * @param {typeof fetch} [o.fetch]
  * @param {(livre, resultat) => Promise<{ livreId: number } | { inconnu: true, titre?, auteur?, serie?, tome? } | { corriger: string } | null>} [o.decider]
- *   la revue d'une ligne douteuse ou introuvable ; sans elle, ces lignes sont passées
+ *   la revue d'une ligne douteuse ou introuvable ; sans elle, ces lignes sont importées comme livres inconnus
  * @param {(message: string) => void} [o.journal]
  * @returns {Promise<{ importes: number, inconnus: number, aRetenter: string[], passes: string[], dejaFaits: number }>}
  */
@@ -84,10 +84,15 @@ export async function importer({ base, code, lignes, fetch = globalThis.fetch, d
     else aRevoir.push([l, resultat]);
   }
 
-  // 2. La revue des lignes douteuses ou introuvables.
+  // 2. La revue des lignes douteuses ou introuvables. Sans revue, elles sont
+  // gardées comme livres inconnus : un livre n'est jamais abandonné.
   for (let [l, resultat] of aRevoir) {
+    if (!decider) {
+      await importerLigne(l);
+      continue;
+    }
     for (;;) {
-      const choix = decider ? await decider(l, resultat) : null;
+      const choix = await decider(l, resultat);
       if (!choix) {
         bilan.passes.push(l.ligne);
         break;
