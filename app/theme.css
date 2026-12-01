@@ -1,0 +1,85 @@
+/* Style « coin lecture » : papier crème, encre brune, accent terracotta.
+   Public (servi sans cookie) : polices, couleurs et pages d'accueil. */
+
+@font-face {
+  font-family: 'Nunito';
+  src: url(/polices/nunito.woff2) format('woff2');
+  font-weight: 200 1000;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Fraunces';
+  src: url(/polices/fraunces.woff2) format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --papier: #fbf5e9;
+  --papier-fonce: #f3e4c8;
+  --encre: #3b2a20;
+  --encre-douce: #6b5444;
+  --terracotta: #b4532a;
+  --terracotta-clair: #f4ddd0;
+  --sauge: #6f8a5e;
+  --texte: 20px;
+  --cible: 56px;
+  --police-texte: 'Nunito', system-ui, sans-serif;
+  --police-titre: 'Fraunces', Georgia, serif;
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--papier);
+  color: var(--encre);
+  font-family: var(--police-texte);
+  font-size: var(--texte);
+  line-height: 1.5;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--police-titre);
+  font-weight: 600;
+  line-height: 1.2;
+  margin: 0;
+}
+
+/* Pages d'accueil (sans cookie, lien invalide) */
+.accueil {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  padding: 32px 24px;
+  text-align: center;
+}
+
+.accueil h1 {
+  font-size: 32px;
+}
+
+.accueil .chat {
+  width: 200px;
+  height: 200px;
+}
+
+.accueil p {
+  max-width: 22em;
+  margin: 0;
+}

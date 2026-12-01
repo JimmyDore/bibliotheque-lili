@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#fbf5e9">
+  <title>La bibliothèque de Lili</title>
+  <link rel="icon" href="/chat.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/theme.css">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+<header class="entete">
+  <img src="/chat.svg" alt="" width="44" height="44">
+  <span class="marque">La bibliothèque de Lili</span>
+</header>
+
+<main>
+  <section class="panneau" id="decouvrir" data-panneau="decouvrir" aria-labelledby="titre-decouvrir">
+    <h1 id="titre-decouvrir">À découvrir</h1>
+    <p class="vide">Tes suggestions du jour arrivent bientôt.</p>
+  </section>
+  <section class="panneau" id="chercher" data-panneau="chercher" aria-labelledby="titre-chercher" hidden>
+    <h1 id="titre-chercher">Chercher</h1>
+    <p class="vide">Bientôt, tu pourras chercher un livre par son titre ou son auteur.</p>
+  </section>
+  <section class="panneau" id="liste" data-panneau="liste" aria-labelledby="titre-liste" hidden>
+    <h1 id="titre-liste">Ma liste</h1>
+    <p class="vide">Ta liste est vide pour l’instant.</p>
+  </section>
+  <section class="panneau" id="lus" data-panneau="lus" aria-labelledby="titre-lus" hidden>
+    <h1 id="titre-lus">Déjà lus</h1>
+    <p class="vide">Tes lectures apparaîtront ici.</p>
+  </section>
+</main>
+
+<nav class="onglets" aria-label="Onglets">
+  <a href="#decouvrir" data-onglet="decouvrir" aria-current="page">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.4 5.6L20 11l-5.6 2.4L12 19l-2.4-5.6L4 11l5.6-2.4z"/></svg>
+    <span>À découvrir</span>
+  </a>
+  <a href="#chercher" data-onglet="chercher">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5.5 5.5"/></svg>
+    <span>Chercher</span>
+  </a>
+  <a href="#liste" data-onglet="liste">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v18l-5-4-5 4z"/></svg>
+    <span>Ma liste</span>
+  </a>
+  <a href="#lus" data-onglet="lus">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5C6.5 4 9.5 4 12 6c2.5-2 5.5-2 8-.5V19c-2.5-1.5-5.5-1.5-8 .5-2.5-2-5.5-2-8-.5z"/><path d="M12 6v13.5"/></svg>
+    <span>Déjà lus</span>
+  </a>
+</nav>
+</body>
+</html>

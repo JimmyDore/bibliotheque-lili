@@ -1,0 +1,94 @@
+/* L'app connectée : en-tête, panneaux des onglets, barre fixe en bas.
+   Les couleurs et polices viennent de theme.css. */
+
+:root {
+  --hauteur-barre: 76px;
+}
+
+body {
+  padding-bottom: calc(var(--hauteur-barre) + env(safe-area-inset-bottom));
+}
+
+.entete {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 20px;
+  padding-top: calc(12px + env(safe-area-inset-top));
+}
+
+.marque {
+  font-family: var(--police-titre);
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--terracotta);
+}
+
+main {
+  padding: 8px 20px 24px;
+  max-width: 40rem;
+  margin: 0 auto;
+}
+
+.panneau h1 {
+  font-size: 30px;
+  margin-bottom: 16px;
+}
+
+.vide {
+  color: var(--encre-douce);
+}
+
+.onglets {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  background: var(--papier-fonce);
+  border-top: 2px solid #e3cfa9;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.onglets a {
+  min-height: var(--hauteur-barre);
+  min-width: var(--cible);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 6px 2px;
+  color: var(--encre-douce);
+  text-decoration: none;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.onglets svg {
+  width: 30px;
+  height: 30px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.onglets a[aria-current='page'] {
+  color: var(--terracotta);
+  background: var(--papier);
+}
+
+.onglets a[aria-current='page'] svg {
+  fill: var(--terracotta-clair);
+}
+
+.onglets a:focus-visible {
+  outline: 3px solid var(--terracotta);
+  outline-offset: -3px;
+}

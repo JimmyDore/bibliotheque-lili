@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="Un chat endormi sur une pile de livres">
+  <!-- Pile de livres -->
+  <rect x="26" y="152" width="148" height="28" rx="5" fill="#B4532A"/>
+  <rect x="30" y="160" width="140" height="5" rx="2" fill="#F3E4C8"/>
+  <rect x="40" y="126" width="124" height="26" rx="5" fill="#6F8A5E"/>
+  <rect x="44" y="134" width="116" height="5" rx="2" fill="#F3E4C8"/>
+  <rect x="34" y="102" width="118" height="24" rx="5" fill="#D29A3E"/>
+  <rect x="38" y="110" width="110" height="5" rx="2" fill="#F3E4C8"/>
+  <!-- Queue -->
+  <path d="M124 98 C150 104 162 92 156 72" fill="none" stroke="#3B2A20" stroke-width="9" stroke-linecap="round"/>
+  <!-- Corps -->
+  <ellipse cx="98" cy="80" rx="34" ry="25" fill="#3B2A20"/>
+  <!-- Tête et oreilles -->
+  <path d="M70 54 L66 26 L86 40 Z" fill="#3B2A20"/>
+  <path d="M106 40 L126 26 L122 54 Z" fill="#3B2A20"/>
+  <circle cx="96" cy="58" r="26" fill="#3B2A20"/>
+  <path d="M71 47 L69 33 L80 41 Z" fill="#D98A6A"/>
+  <path d="M112 41 L123 33 L121 47 Z" fill="#D98A6A"/>
+  <!-- Yeux fermés, nez -->
+  <path d="M80 58 Q86 63 92 58" fill="none" stroke="#F3E4C8" stroke-width="3" stroke-linecap="round"/>
+  <path d="M100 58 Q106 63 112 58" fill="none" stroke="#F3E4C8" stroke-width="3" stroke-linecap="round"/>
+  <path d="M93 66 L99 66 L96 70 Z" fill="#D98A6A"/>
+</svg>

@@ -1,0 +1,17 @@
+{
+  "name": "bibliotheque-lili",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "test": "node --disable-warning=ExperimentalWarning --test",
+    "start": "node --disable-warning=ExperimentalWarning serveur/index.mjs",
+    "compte": "node --disable-warning=ExperimentalWarning serveur/compte.mjs"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.11",
+    "hono": "^4.13.23"
+  }
+}

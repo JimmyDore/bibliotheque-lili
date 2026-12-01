@@ -1,0 +1,186 @@
+// Serveur HTTP de la bibliothèque de Lili : comptes à code secret, cookie
+// signé, fichiers de app/ servis seulement aux comptes connectés, rien
+// d'indexable.
+//
+// Pour ajouter des routes d'API : écrire un module qui exporte
+// `routesX(deps)` et rend un `new Hono()`, puis le monter plus bas avec
+// `app.route('/api/x', routesX(deps))`. `deps` porte la base, l'horloge, le
+// fetch et toute dépendance injectée (client Anthropic, configuration…).
+// Le compte connecté est dans `c.get('compte')`.
+import { Hono } from 'hono';
+import { getCookie } from 'hono/cookie';
+import { readFile, stat } from 'node:fs/promises';
+import { join, extname, posix } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { compteParCode, compteParId } from './comptes.mjs';
+import { creerJeton, lireJeton } from './session.mjs';
+import { creerLimiteurEchecs } from './limiteur.mjs';
+
+export const DOSSIER_APP = fileURLToPath(new URL('../app/', import.meta.url));
+const NOM_COOKIE = 'lili';
+// Chrome plafonne la durée d'un cookie à 400 jours. Le cookie est redéposé à
+// chaque page servie, ce qui repousse l'échéance tant que Lili ouvre l'app.
+const DUREE_COOKIE_S = 400 * 24 * 3600;
+// /c/ : de quoi rescanner une carte abîmée, pas de quoi deviner un code.
+const MAX_ECHECS_CONNEXION = 10;
+const FENETRE_ECHECS_MS = 15 * 60 * 1000;
+
+// Servis sans cookie : l'accueil doux et de quoi l'afficher. Rien de l'app.
+const PUBLICS = new Set(['/theme.css', '/chat.svg']);
+const PREFIXES_PUBLICS = ['/polices/'];
+const PAGE_ACCUEIL = '/scanne.html';
+const PAGE_LIEN_INVALIDE = '/lien-invalide.html';
+
+const TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.ico': 'image/x-icon',
+  '.txt': 'text/plain; charset=utf-8',
+  '.woff2': 'font/woff2',
+};
+
+/**
+ * Fabrique l'app Hono. Aucune entrée-sortie à l'import : tout arrive par options.
+ * @param {object} options
+ * @param {import('node:sqlite').DatabaseSync} options.db base ouverte par ouvrirBase
+ * @param {string} options.secretSession clé de signature des cookies (SESSION_SECRET)
+ * @param {() => Date} [options.maintenant] horloge
+ * @param {typeof fetch} [options.fetch] pour tout appel sortant (sources, Anthropic)
+ * @param {boolean} [options.cookieSecure] false seulement en local sans HTTPS
+ * @param {string} [options.dossierApp] dossier des fichiers servis
+ * @param {object} [options.autres] toute autre option (client Anthropic, config…)
+ *   est transmise telle quelle aux modules de routes dans `deps`
+ */
+export function creerApp({
+  db,
+  secretSession,
+  maintenant = () => new Date(),
+  fetch = globalThis.fetch,
+  cookieSecure = true,
+  dossierApp = DOSSIER_APP,
+  ...autres
+}) {
+  if (!db) throw new Error('db est obligatoire');
+  if (!secretSession) throw new Error('SESSION_SECRET est obligatoire');
+  // Dépendances transmises aux modules de routes (voir l'en-tête du fichier).
+  // eslint-disable-next-line no-unused-vars
+  const deps = { db, maintenant, fetch, ...autres };
+  const app = new Hono();
+  const echecsConnexion = creerLimiteurEchecs({
+    max: MAX_ECHECS_CONNEXION,
+    fenetreMs: FENETRE_ECHECS_MS,
+    horloge: () => maintenant().getTime(),
+  });
+
+  app.use('*', async (c, next) => {
+    await next();
+    c.res.headers.set('X-Robots-Tag', 'noindex, nofollow');
+    c.res.headers.set('Referrer-Policy', 'no-referrer');
+    c.res.headers.set('X-Content-Type-Options', 'nosniff');
+  });
+
+  // Caddy ajoute l'IP du client en dernier dans X-Forwarded-For.
+  const ipDe = (c) => c.req.header('x-forwarded-for')?.split(',').pop().trim() || 'local';
+
+  const deposerCookie = (c, compte) => {
+    const attributs = [`Max-Age=${DUREE_COOKIE_S}`, 'Path=/', 'HttpOnly', 'SameSite=Lax'];
+    if (cookieSecure) attributs.push('Secure');
+    c.header('Set-Cookie', `${NOM_COOKIE}=${creerJeton(compte, secretSession)}; ${attributs.join('; ')}`, { append: true });
+  };
+
+  // Le compte du cookie, si la signature est bonne et la version à jour.
+  const compteConnecte = (c) => {
+    const jeton = lireJeton(getCookie(c, NOM_COOKIE), secretSession);
+    if (!jeton) return null;
+    const compte = compteParId(db, jeton.id);
+    return compte && compte.version === jeton.version ? compte : null;
+  };
+
+  app.on(['GET', 'HEAD'], '/health', (c) => c.json({ ok: true }));
+
+  app.get('/robots.txt', (c) => c.text('User-agent: *\nDisallow: /\n'));
+
+  // URL du QR code. La redirection retire le code de la barre d'adresse et de
+  // l'historique.
+  app.get('/c/:code', async (c) => {
+    const ip = ipDe(c);
+    if (echecsConnexion.bloque(ip)) return c.text('Trop d’essais, réessaie dans un quart d’heure.', 429);
+    const compte = compteParCode(db, c.req.param('code'));
+    if (!compte) {
+      echecsConnexion.noterEchec(ip);
+      return servirFichier(c, dossierApp, PAGE_LIEN_INVALIDE, 404);
+    }
+    deposerCookie(c, compte);
+    return c.redirect('/', 302);
+  });
+
+  app.use('/api/*', async (c, next) => {
+    const compte = compteConnecte(c);
+    if (!compte) return c.json({ erreur: 'Connexion requise' }, 401);
+    c.set('compte', compte);
+    await next();
+  });
+
+  app.get('/api/moi', (c) => {
+    const { id, prenom } = c.get('compte');
+    return c.json({ id, prenom });
+  });
+
+  // Les routes des tickets suivants se montent ici : app.route('/api/x', routesX(deps)).
+
+  app.all('/api/*', (c) => c.json({ erreur: 'Introuvable' }, 404));
+
+  app.on(['GET', 'HEAD'], '*', async (c) => {
+    const chemin = resoudreChemin(c.req.path);
+    if (!chemin) return c.text('Introuvable', 404);
+    if (PUBLICS.has(chemin) || PREFIXES_PUBLICS.some((p) => chemin.startsWith(p))) {
+      return servirFichier(c, dossierApp, chemin);
+    }
+    const compte = compteConnecte(c);
+    if (!compte) {
+      const navigation = (c.req.header('accept') ?? '').includes('text/html');
+      return navigation ? servirFichier(c, dossierApp, PAGE_ACCUEIL, 401) : c.text('Connexion requise', 401);
+    }
+    if (chemin.endsWith('.html')) deposerCookie(c, compte);
+    return servirFichier(c, dossierApp, chemin);
+  });
+
+  return app;
+}
+
+// Décode le chemin une seule fois, AVANT le contrôle d'accès : sinon
+// /polices/..%2fapp.js passerait pour une police. Rend null pour tout chemin
+// douteux (échappement invalide, .., antislash, octet nul).
+function resoudreChemin(brut) {
+  let decode;
+  try {
+    decode = decodeURIComponent(brut);
+  } catch {
+    return null;
+  }
+  if (decode.includes('\\') || decode.includes('\0')) return null;
+  if (decode.split('/').includes('..')) return null;
+  const chemin = posix.normalize(decode);
+  return chemin === '/' ? '/index.html' : chemin;
+}
+
+// `chemin` vient de resoudreChemin (ou est une constante) : sans .., sous la racine.
+async function servirFichier(c, dossier, chemin, statut = 200) {
+  const type = TYPES[extname(chemin).toLowerCase()];
+  if (!type) return c.text('Introuvable', 404);
+  try {
+    const infos = await stat(join(dossier, chemin));
+    if (!infos.isFile()) return c.text('Introuvable', 404);
+    const contenu = await readFile(join(dossier, chemin));
+    // Noms de fichiers sans empreinte : toujours revalider.
+    return c.body(contenu, statut, { 'Content-Type': type, 'Cache-Control': 'no-cache' });
+  } catch {
+    return c.text('Introuvable', 404);
+  }
+}
