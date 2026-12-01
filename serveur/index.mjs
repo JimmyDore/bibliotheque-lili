@@ -17,6 +17,8 @@ const app = creerApp({
   cookieSecure: process.env.COOKIE_SECURE !== 'false',
   // Sans clé, la recherche se passe de Google Books.
   cleGoogle: process.env.GOOGLE_BOOKS_KEY?.trim() || null,
+  // Sans clé, les livres gardent le classement de secours et le résumé d'origine.
+  cleAnthropic: process.env.ANTHROPIC_API_KEY?.trim() || null,
 });
 
 const port = Number(process.env.PORT ?? 8787);

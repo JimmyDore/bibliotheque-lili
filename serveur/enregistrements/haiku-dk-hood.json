@@ -1,0 +1,14 @@
+{
+ "scenario": "haiku-dk-hood",
+ "enregistre_le": null,
+ "ecrit_a_la_main": "Écrit à la main au format exact de l'API Messages, en attendant la clé Anthropic. À réenregistrer : ANTHROPIC_API_KEY=… node outils/enregistrer-haiku.mjs",
+ "reponses": [
+  {
+   "url": "https://api.anthropic.com/v1/messages",
+   "corpsContient": "Titre : Bring Me Flowers\nAuteur : D.K. Hood\n",
+   "statut": 200,
+   "type": "application/json",
+   "corps": "{\"id\":\"msg_01Ecrit03AlaMainEnAttenteDeCle\",\"type\":\"message\",\"role\":\"assistant\",\"model\":\"claude-haiku-5-5\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"\",\"signature\":\"EqQBCkgIBhABGAIiQxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx3\"},{\"type\":\"text\",\"text\":\"{\\\"genre\\\":\\\"polar\\\",\\\"sous_genre\\\":\\\"thriller\\\",\\\"chats\\\":false,\\\"ton\\\":\\\"sombre\\\",\\\"jeunesse\\\":false,\\\"resume\\\":\\\"Au fond de la forêt, près d’un sentier de randonnée, la lycéenne Felicity Parker est retrouvée allongée sur un rocher, un bouquet de fleurs fraîchement cueillies à ses côtés. Quand le corps d’une autre jeune fille est découvert à la piscine municipale, lui aussi accompagné de fleurs, l’inspectrice Jenna Alton reconnaît la marque d’un tueur en série. Alors que la peur gagne la ville, elle doit passer au crible l’entourage des victimes pour le retrouver avant qu’il ne frappe de nouveau.\\\"}\"}],\"stop_reason\":\"end_turn\",\"stop_sequence\":null,\"stop_details\":null,\"usage\":{\"input_tokens\":1650,\"cache_creation_input_tokens\":0,\"cache_read_input_tokens\":0,\"output_tokens\":210,\"service_tier\":\"standard\"}}"
+  }
+ ]
+}

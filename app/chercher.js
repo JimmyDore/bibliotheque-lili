@@ -100,7 +100,7 @@ export async function ouvrirFiche(id) {
   $('annee').textContent = livre.annee ? `Paru en ${livre.annee}` : '';
   if (livre.resume) {
     $('resume').replaceChildren(...paragraphes(livre.resume));
-    $('provenance').textContent = `Résumé : ${livre.provenance}`;
+    $('provenance').textContent = livre.resumeReecrit ? `Résumé : ${livre.provenance}, reformulé` : `Résumé : ${livre.provenance}`;
   } else {
     $('resume').replaceChildren(...paragraphes('Aucun catalogue ne donne de résumé pour ce livre.'));
     $('provenance').textContent = '';
