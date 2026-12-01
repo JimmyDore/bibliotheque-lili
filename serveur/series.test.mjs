@@ -34,13 +34,27 @@ async function bancSeries() {
       reagir: (id, reaction) => appeler(`/api/suggestions/${id}/reaction`, { method: 'PUT', corps: { reaction } }),
     };
   };
-  /** L'identifiant du livre rangé au catalogue avec ce titre (pour préparer les lectures). */
-  const idDe = (titre) => {
-    const ligne = b.db.prepare('SELECT id FROM livres WHERE titre = ?').get(titre);
-    assert.ok(ligne, `« ${titre} » n'est pas au catalogue`);
-    return ligne.id;
+  // Les livres rangés par la collecte, lus par l'API : un compte témoin tire
+  // toutes les suggestions que la réserve peut lui donner.
+  const ids = new Map();
+  const collecte = async () => {
+    const bilan = await b.app.collecte();
+    const temoin = await lecteur('Témoin');
+    const tires = [...(await temoin.duJour()).suggestions];
+    for (let i = 0; i < 300; i++) {
+      const { suggestions } = await temoin.encore();
+      if (!suggestions.length) break;
+      tires.push(...suggestions);
+    }
+    for (const s of tires) ids.set(s.titre, s.id);
+    return bilan;
   };
-  return { b, lecteur, idDe, collecte: () => b.app.collecte() };
+  /** L'identifiant du livre de la réserve qui porte ce titre (pour préparer les lectures). */
+  const idDe = (titre) => {
+    assert.ok(ids.has(titre), `« ${titre} » n'est pas dans la réserve`);
+    return ids.get(titre);
+  };
+  return { b, lecteur, idDe, collecte };
 }
 
 test('la fiche montre la série et le tome lus dans les titres Apple', async () => {
