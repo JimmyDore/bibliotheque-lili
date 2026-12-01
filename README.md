@@ -61,13 +61,19 @@ serveur/   Node + Hono + node:sqlite
   reactions.mjs  « Ça me tente » et « Pas pour moi »
   routes-suggestions.mjs  /api/suggestions
   enregistrements/  vraies réponses des sources, rejouées par les tests
+  sw.mjs         sw.js servi précédé de sa version et de la liste de l'interface
   banc.mjs       banc de test partagé (serveur en mémoire)
   *.test.mjs     tests, à côté du code
 app/       front en HTML, CSS et JS, sans build, servi tel quel
   theme.css      couleurs et polices, public
   style.css      l'app connectée
   polices/       Nunito et Fraunces (licence OFL), hébergées ici
+  manifest.webmanifest, icones/  PWA, publics (Chrome les demande sans cookie)
+  sw.js          service worker ; pwa.js l'enregistre
+  hors-ligne.js  mode consultation hors connexion (data-action)
+  installation.js  invite d'installation et guide illustré
 outils/    commandes locales jamais déployées
+  icones.mjs     icônes PNG depuis app/chat.svg (Chrome sans interface), à relancer si le chat change
   carte/         carte cadeau à imprimer (gabarit HTML pur + commande Chrome/pdftoppm)
   enregistrer-sources.mjs  enregistre les vraies réponses des sources pour les tests
   enregistrer-haiku.mjs    enregistre les vraies réponses de Claude Haiku pour les tests
@@ -120,6 +126,17 @@ Le **score** (serveur/score.mjs) somme les critères de `CRITERES` (auteur 0,25,
 Le **tirage** (serveur/tirage.mjs) enregistre chaque suggestion (`suggestions` : compte, jour de Paris, rang, livre, critère, raison). Exclus : livres lus, dans Ma liste, écartés par « Pas pour moi », inconnus (sans édition). Dans une série : un auteur une seule fois, les sous-genres alternent selon les proportions du profil ; une place sur dix (sur toutes les suggestions du compte) va à un auteur jamais lu (raison « Une découverte »). Un livre suggéré ces 30 derniers jours passe après les autres.
 
 Côté HTTP : `GET /api/suggestions` (les 3 du jour, tirées au premier appel ; un livre écarté en disparaît), `POST /api/suggestions/encore` (3 de plus), `PUT /api/suggestions/:id/reaction` avec `{ "reaction": "tente" | "pas-pour-moi" }`. Chaque suggestion porte `raison`, `critere`, `rang`, `resume` (court) et `etat`, qui a gagné la clé `reaction`.
+
+### PWA et hors connexion
+
+`app/sw.js` est servi (avec cookie) précédé de `self.LILI = { version, fichiers }` : tous les fichiers de `app/` sauf `sw.js`, les pages sans session et les tests. Un fichier ajouté entre tout seul dans le cache, et tout changement de contenu change la version.
+
+- Interface : le réseau d'abord (3,5 s), sinon la copie en cache.
+- `GET /api/*` : le réseau d'abord, la dernière réponse réussie de chaque adresse est gardée. Une copie servie hors connexion porte l'en-tête `x-lili-hors-ligne`.
+- Couvertures (`/api/livres/:id/couverture`) : le cache d'abord, gardé d'une version à l'autre.
+- Un 401 efface les données gardées.
+
+Côté front, `api()` (app/etat.js) signale à `hors-ligne.js` si le réseau a répondu. Tant qu'il manque, `<html data-hors-ligne>` est posé et un bandeau s'affiche. **Tout élément qui écrit sur le serveur porte `data-action`** : un bouton, un lien, ou un formulaire (avec son bouton d'envoi). Hors connexion, il est grisé, et un toucher affiche un message doux au lieu de lancer l'action. Un nouvel écran (tri, suggestions) n'a qu'à marquer ses boutons. `direDoucement(message)` affiche une bulle passagère. L'événement `reseau` (`detail.enLigne`) permet de recharger un écran au retour de la connexion. `annoncerEtat` relit la fiche du livre, pour que sa copie hors connexion porte le nouvel état.
 
 ### Tests
 

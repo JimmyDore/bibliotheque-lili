@@ -15,6 +15,7 @@ const bouton = (texte, classe, action) => {
   b.type = 'button';
   b.className = classe;
   b.textContent = texte;
+  b.dataset.action = ''; // écrit sur le serveur : désactivé hors connexion (hors-ligne.js)
   b.addEventListener('click', action);
   return b;
 };
@@ -111,5 +112,9 @@ window.addEventListener('hashchange', () => {
 });
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') charger({ siNouveauJour: true });
+});
+// Au retour de la connexion, la série du jour peut enfin être tirée.
+document.addEventListener('reseau', ({ detail: { enLigne } }) => {
+  if (enLigne && !liste.children.length) charger();
 });
 charger();

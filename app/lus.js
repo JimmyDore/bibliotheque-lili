@@ -18,6 +18,7 @@ const bouton = (texte, classe, action) => {
   b.type = 'button';
   b.className = classe;
   b.textContent = texte;
+  b.dataset.action = ''; // écrit sur le serveur : désactivé hors connexion (hors-ligne.js)
   b.addEventListener('click', action);
   return b;
 };
@@ -90,6 +91,7 @@ function poserLecture(livre) {
 
   const mot = document.createElement('form');
   mot.className = 'petit-mot';
+  mot.dataset.action = '';
   const label = document.createElement('label');
   label.htmlFor = 'petit-mot';
   label.textContent = 'Mon petit mot';
@@ -106,6 +108,7 @@ function poserLecture(livre) {
   const enregistrer = document.createElement('button');
   enregistrer.type = 'submit';
   enregistrer.className = 'action-secondaire';
+  enregistrer.dataset.action = '';
   enregistrer.textContent = 'Enregistrer mon mot';
   mot.append(label, zone, enregistrer, etatMot);
   mot.addEventListener('submit', async (evenement) => {
@@ -176,5 +179,9 @@ document.addEventListener('etat-livre', ({ detail: { id, etat } }) => {
 });
 window.addEventListener('hashchange', () => {
   if (location.hash === '#lus') charger();
+});
+// Retour de la connexion : la liste se remet à jour.
+document.addEventListener('reseau', ({ detail }) => {
+  if (detail.enLigne) charger();
 });
 charger();
