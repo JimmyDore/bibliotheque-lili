@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { banc } from './banc.mjs';
 import { rejouer } from './enregistrements/rejouer.mjs';
-import { ajouterALaReserve } from './reserve.mjs';
+import { ajouterALaReserve, candidatsDuCompte } from './reserve.mjs';
 
 const AUTEURS = ['M.C. Beaton', 'D.K. Hood', 'Donna Leon', 'Jean-Luc Bannalec', 'Virginie Grimaldi'];
 const ENREGISTREMENTS = ['auteur-mc-beaton', 'auteur-dk-hood', 'auteur-donna-leon', 'auteur-jean-luc-bannalec', 'auteur-virginie-grimaldi'];
@@ -139,7 +139,7 @@ test('« Encore » donne 3 autres suggestions, sans répétition dans la journé
 });
 
 test('jamais un livre lu, dans Ma liste, écarté par « Pas pour moi » ou inconnu des sources', async () => {
-  const { b, lili, lus, beaton, leon } = await liliAvecReserve();
+  const { b, lecteur, lili, lus, beaton, leon } = await liliAvecReserve();
   // Un livre de Ma liste, un autre lu après la collecte.
   await lili.appeler(`/api/liste/${beaton[2].id}`, { method: 'PUT' });
   await lili.lu(leon[1].id, 'aime');
@@ -149,6 +149,20 @@ test('jamais un livre lu, dans Ma liste, écarté par « Pas pour moi » ou inco
     .run('2026-12-12', '2026-12-12');
   const inconnu = Number(lastInsertRowid);
   ajouterALaReserve(b.db, [inconnu], 'test', '2026-12-12');
+  // Un livre inconnu gardé par l'import d'un autre compte : il n'a qu'une
+  // édition « fichier », il reste inconnu (SQL_LIVRE_CONNU) et n'est jamais suggéré.
+  const jimmy = await lecteur('Jimmy');
+  const importe = await jimmy.appeler('/api/import/lecture', {
+    method: 'PUT',
+    corps: { ligne: 'Agatha Raisin T99 _ Le chat du fichier - M.C. Beaton.mobi', titre: 'Le chat du fichier', auteur: 'M.C. Beaton', serie: 'Agatha Raisin', tome: 99 },
+  });
+  assert.equal(importe.status, 200);
+  const inconnuImporte = (await importe.json()).livre.id;
+  assert.equal((await lili.lire(`/api/livres/${inconnuImporte}`)).connu, false);
+  ajouterALaReserve(b.db, [inconnuImporte], 'test', '2026-12-12');
+  const candidats = candidatsDuCompte(b.db, lili.id).map((l) => l.id);
+  assert.ok(candidats.length > 0);
+  assert.ok(!candidats.includes(inconnu) && !candidats.includes(inconnuImporte), 'livre inconnu candidat');
 
   const premiere = (await lili.duJour()).suggestions;
   const ecarte = premiere[0];
@@ -156,7 +170,7 @@ test('jamais un livre lu, dans Ma liste, écarté par « Pas pour moi » ou inco
   // Il disparaît aussitôt de la série du jour.
   assert.ok(!(await lili.duJour()).suggestions.some((s) => s.id === ecarte.id));
 
-  const interdits = new Set([...lus.map((l) => l.id), beaton[2].id, leon[1].id, inconnu, ecarte.id]);
+  const interdits = new Set([...lus.map((l) => l.id), beaton[2].id, leon[1].id, inconnu, inconnuImporte, ecarte.id]);
   const vues = premiere.slice(1).map((s) => s.id);
   for (let jour = 13; jour <= 16; jour++) {
     for (let i = 0; i < 6; i++) vues.push(...(await lili.encore()).suggestions.map((s) => s.id));
@@ -280,9 +294,10 @@ test('la raison affichée correspond au critère dominant', async () => {
   const tires = (await lili.duJour()).suggestions;
   for (let i = 0; i < 6; i++) tires.push(...(await lili.encore()).suggestions);
   const parAuteur = (a) => tires.filter((s) => s.auteur === a);
-  // Un auteur aimé : son nom, et « Le nouveau » pour un livre paru depuis 18 mois (l'horloge est en décembre 2026).
+  // Un auteur aimé : son nom, et « Le nouveau » pour un livre paru depuis 18 mois (l'horloge est en décembre 2026),
+  // sauf pour le tome suivant d'une série qu'elle lit (series.test.mjs).
   assert.ok(parAuteur('M.C. Beaton').length > 0);
-  for (const s of parAuteur('M.C. Beaton')) {
+  for (const s of parAuteur('M.C. Beaton').filter((x) => x.critere !== 'tome-suivant')) {
     assert.equal(s.critere, 'auteur');
     assert.equal(s.raison, s.annee >= 2025 ? 'Le nouveau M.C. Beaton' : 'Encore un M.C. Beaton');
   }
@@ -300,6 +315,7 @@ test('la raison affichée correspond au critère dominant', async () => {
     nouveaute: /^Une nouveauté$/,
     chats: /^Avec un chat$/,
     popularite: /^Très apprécié des lecteurs$/,
+    'tome-suivant': /^Tome \d+ d/,
   };
   for (const s of tires.filter((x) => x.critere !== 'auteur')) assert.match(s.raison, textes[s.critere], `${s.critere} : ${s.raison}`);
 });

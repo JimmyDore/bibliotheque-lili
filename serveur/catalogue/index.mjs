@@ -29,11 +29,9 @@ export const USER_AGENT = 'BibliothequePerso/0.1';
 const DELAI_MAX_MS = 15_000;
 // En dessous de ce nombre de livres, la recherche demande renfort à Google Books.
 const PEU_DE_RESULTATS = 8;
-
-// Google Books permet environ 1 000 requêtes par jour : au-delà, le catalogue
-// s'en passe jusqu'au lendemain (jour de Paris), comme sans clé.
-const QUOTA_GOOGLE_PAR_JOUR = 1000;
-const jourParis = new Intl.DateTimeFormat('fr-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' });
+// Google Books accorde environ 1 000 requêtes par jour.
+const QUOTA_GOOGLE = 1000;
+const JOUR_MS = 24 * 3600 * 1000;
 
 /** Le titre porte-t-il ce mot, au singulier ou au pluriel ? */
 const aLeMot = (titre, mot) => {
@@ -49,25 +47,26 @@ const attendreVraiment = (ms) => new Promise((r) => setTimeout(r, ms));
  * @param {() => Date} [o.maintenant]
  * @param {(ms: number) => Promise<void>} [o.attendre]
  * @param {string} [o.cleGoogle] sans clé, Google Books n'est jamais appelé
- * @param {number} [o.quotaGoogle] appels à Google Books par jour au plus
+ * @param {number} [o.quotaGoogle] appels à Google Books sur 24 h glissantes ; au-delà, Google est
+ *   sauté et noté dans `erreurs`, comme une source qui n'a pas répondu
  */
-export function creerCatalogue({
-  fetch,
-  maintenant = () => new Date(),
-  attendre = attendreVraiment,
-  cleGoogle = null,
-  quotaGoogle = QUOTA_GOOGLE_PAR_JOUR,
-}) {
+export function creerCatalogue({ fetch, maintenant = () => new Date(), attendre = attendreVraiment, cleGoogle = null, quotaGoogle = QUOTA_GOOGLE }) {
   if (!fetch) throw new Error('fetch est obligatoire');
-  // Appels à Google du jour. Rend vrai et les compte s'il en reste `n`.
-  const compteGoogle = { jour: null, appels: 0 };
-  const googlePermet = (n) => {
-    if (!cleGoogle) return false;
-    const jour = jourParis.format(maintenant());
-    if (compteGoogle.jour !== jour) Object.assign(compteGoogle, { jour, appels: 0 });
-    if (compteGoogle.appels + n > quotaGoogle) return false;
-    compteGoogle.appels += n;
-    return true;
+  const appelsGoogle = []; // instants des appels des dernières 24 h
+  /** Google peut-il encore être appelé ? Sans clé, non, sans que ce soit une erreur. */
+  const googleOuvert = () => {
+    const t = maintenant().getTime();
+    while (appelsGoogle.length && appelsGoogle[0] <= t - JOUR_MS) appelsGoogle.shift();
+    return appelsGoogle.length < quotaGoogle;
+  };
+  // Les demandes à Google, si la clé existe ; quota atteint, rien, et « google » dans les erreurs.
+  const avecGoogle = (demandes, erreurs, faire) => {
+    if (!cleGoogle) return demandes;
+    if (!googleOuvert()) {
+      erreurs.add('google');
+      return demandes;
+    }
+    return [...demandes, ...faire()];
   };
   const files = {
     bnf: creerFile({ espacementMs: 500, maintenant, attendre }),
@@ -87,6 +86,7 @@ export function creerCatalogue({
   // Aucun cookie, aucun référent : seulement un User-Agent générique.
   const appeler = (url) =>
     fileDe(url)(async () => {
+      if (fileDe(url) === files.google) appelsGoogle.push(maintenant().getTime());
       const res = await fetch(url, {
         headers: { 'user-agent': USER_AGENT, accept: '*/*' },
         redirect: 'follow',
@@ -98,8 +98,7 @@ export function creerCatalogue({
   const texte = async (url) => (await appeler(url)).text();
 
   // Interroge plusieurs sources en parallèle ; une source en panne n'empêche pas les autres.
-  async function interroger(demandes) {
-    const erreurs = new Set();
+  async function interroger(demandes, erreurs = new Set()) {
     const lots = await Promise.all(
       demandes.map(async ({ source, url, lire }) => {
         try {
@@ -127,13 +126,13 @@ export function creerCatalogue({
       ]);
       let editions = premiere.editions.filter(garder);
       const erreurs = premiere.erreurs;
-      if (regrouper(editions).length < PEU_DE_RESULTATS && googlePermet(2)) {
-        const renfort = await interroger([
+      if (cleGoogle && regrouper(editions).length < PEU_DE_RESULTATS) {
+        const demandes = avecGoogle([], erreurs, () => [
           { source: 'google', url: google.parTitre(q, cleGoogle), lire: (j) => google.lire(j, q) },
           { source: 'google', url: google.parAuteur(q, cleGoogle), lire: (j) => google.lire(j, q) },
         ]);
+        const renfort = await interroger(demandes, erreurs);
         editions = editions.concat(renfort.editions.filter(garder));
-        for (const s of renfort.erreurs) erreurs.add(s);
       }
       const { livres } = resultat(editions, erreurs);
       // Le titre exact d'abord, puis les œuvres aux nombreuses éditions, puis les plus récentes.
@@ -145,26 +144,32 @@ export function creerCatalogue({
     /** Un livre précis, par titre et auteur : un résultat n'est gardé que si les deux correspondent. */
     async chercherLivre({ titre, auteur }) {
       const garder = (e) => titreCorrespond(titre, e.titre) && auteurCorrespond(auteur, e.auteurs ?? e.auteur);
-      const demandes = [
-        { source: 'bnf', url: bnf.url(bnf.parTitreEtAuteur(titrePrincipal(titre), auteur), 30), lire: bnf.lire },
-        { source: 'apple', url: apple.recherche(`${titrePrincipal(titre)} ${auteur}`), lire: (j) => apple.lire(j, auteur) },
-      ];
-      if (googlePermet(1)) {
-        demandes.push({ source: 'google', url: google.parTitreEtAuteur(titrePrincipal(titre), auteur, cleGoogle), lire: (j) => google.lire(j, auteur) });
-      }
-      const { editions, erreurs } = await interroger(demandes);
+      const erreurs = new Set();
+      const demandes = avecGoogle(
+        [
+          { source: 'bnf', url: bnf.url(bnf.parTitreEtAuteur(titrePrincipal(titre), auteur), 30), lire: bnf.lire },
+          { source: 'apple', url: apple.recherche(`${titrePrincipal(titre)} ${auteur}`), lire: (j) => apple.lire(j, auteur) },
+        ],
+        erreurs,
+        () => [{ source: 'google', url: google.parTitreEtAuteur(titrePrincipal(titre), auteur, cleGoogle), lire: (j) => google.lire(j, auteur) }],
+      );
+      const { editions } = await interroger(demandes, erreurs);
       return resultat(editions.filter(garder), erreurs);
     },
 
     /** Tout ce que la BnF et Apple Books connaissent d'un auteur (et Google si la clé existe). */
     async catalogueAuteur(auteur) {
       const garder = (e) => auteurCorrespond(auteur, e.auteurs ?? e.auteur);
-      const demandes = [
-        { source: 'bnf', url: bnf.url(bnf.parAuteur(auteur), 50), lire: bnf.lire },
-        { source: 'apple', url: apple.catalogueAuteur(auteur), lire: (j) => apple.lire(j, auteur) },
-      ];
-      if (googlePermet(1)) demandes.push({ source: 'google', url: google.parAuteur(auteur, cleGoogle), lire: (j) => google.lire(j, auteur) });
-      const { editions, erreurs } = await interroger(demandes);
+      const erreurs = new Set();
+      const demandes = avecGoogle(
+        [
+          { source: 'bnf', url: bnf.url(bnf.parAuteur(auteur), 50), lire: bnf.lire },
+          { source: 'apple', url: apple.catalogueAuteur(auteur), lire: (j) => apple.lire(j, auteur) },
+        ],
+        erreurs,
+        () => [{ source: 'google', url: google.parAuteur(auteur, cleGoogle), lire: (j) => google.lire(j, auteur) }],
+      );
+      const { editions } = await interroger(demandes, erreurs);
       return resultat(editions.filter(garder), erreurs);
     },
 

@@ -22,9 +22,16 @@ SESSION_SECRET=dev COOKIE_SECURE=false npm start   # http://localhost:8787
 # Carte cadeau (Chrome et Poppler : brew install poppler) :
 npm run carte                              # demande le code ou l'URL /c/<code>, sans l'afficher
 pbpaste | npm run carte -- --sortie <dossier>
+
+# Import des lectures depuis les noms de fichiers Kindle (fichier hors du repo) :
+npm run import -- ~/Documents/bibliotheque-lili-donnees/fichiers.txt                  # production
+npm run import -- <fichier> --url http://localhost:8787                              # instance locale
+npm run import -- <fichier> --sans-revue                                             # aucune question
 ```
 
 La carte sort par défaut dans `~/Documents/bibliotheque-lili-donnees/carte/`, jamais dans le repo : un PDF A6 recto-verso, une feuille A4 avec traits de coupe (imprimer en taille réelle, recto-verso bord long) et deux aperçus PNG. Le QR code de chaque PDF est relu après coup ; s'il ne redonne pas l'URL, la commande échoue.
+
+L'import demande le code du compte (ou l'URL `/c/<code>`) sans l'afficher, ou le lit dans `CODE_COMPTE`. Une ligne par livre : nom de fichier, « Titre - Auteur » ou titre seul. Chaque livre trouvé à coup sûr est importé aussitôt ; à la fin, chaque ligne douteuse ou introuvable se règle par un numéro de candidat, `i` (garder comme livre inconnu), `c` (corriger en « Titre - Auteur ») ou `p` (passer). Toutes les lectures arrivent « à trier », sans avis. La commande se relance sans risque : les lignes déjà importées sont sautées, les lignes passées ou dont une source n'a pas répondu sont reprises. Compter une vingtaine de minutes pour 450 livres (Apple : 20 appels par minute).
 
 Variables : `SESSION_SECRET` (obligatoire), `DATA_DIR` (défaut `./donnees`, ignoré par Git), `APP_URL` (base des liens affichés par `compte`), `GOOGLE_BOOKS_KEY` (facultative : sans elle, la recherche se passe de Google Books), `ANTHROPIC_API_KEY` (facultative : sans elle, les livres gardent le classement de secours et le résumé d'origine), `COLLECTE_HEURE` (heure de Paris de la collecte nocturne, défaut `03:30`), `PORT`, `HOST`, `COOKIE_SECURE=false` en local seulement.
 
@@ -61,6 +68,10 @@ serveur/   Node + Hono + node:sqlite
   tirage.mjs     tirage des suggestions du jour (diversité, une place sur dix, plafonds)
   reactions.mjs  « Ça me tente » et « Pas pour moi »
   routes-suggestions.mjs  /api/suggestions
+
+  noms-de-fichiers.mjs  décodage des noms de fichiers Kindle (titre, auteur, série, tome)
+  import.mjs     import d'une ligne : recherche, confiance, livre inconnu, lecture « à trier »
+  routes-import.mjs  /api/import (appelées par la commande d'import)
   enregistrements/  vraies réponses des sources, rejouées par les tests
   sw.mjs         sw.js servi précédé de sa version et de la liste de l'interface
   banc.mjs       banc de test partagé (serveur en mémoire)
@@ -78,6 +89,7 @@ outils/    commandes locales jamais déployées
   carte/         carte cadeau à imprimer (gabarit HTML pur + commande Chrome/pdftoppm)
   enregistrer-sources.mjs  enregistre les vraies réponses des sources pour les tests
   enregistrer-haiku.mjs    enregistre les vraies réponses de Claude Haiku pour les tests
+  importer.mjs   la commande `npm run import` (ne parle qu'à l'API)
 ```
 
 ### Ajouter des routes
@@ -95,7 +107,7 @@ outils/    commandes locales jamais déployées
 - `rechercheApple(terme, { genres, motDuTitre })` : une recherche Apple filtrée sur ses genres (« Mystères cozy ») ou sur un mot du titre.
 - `telechargerCouverture(urls)` : la première vraie image, ou `null`.
 
-Google Books est plafonné à `quotaGoogle` appels par jour de Paris (1 000 par défaut) : au-delà, le catalogue s'en passe jusqu'au lendemain. Apple ne donne pas la langue de ses livres : elle est devinée sur le titre et le résumé (`langueProbable`), et seuls les livres en français entrent dans la réserve.
+Apple ne donne pas la langue de ses livres : elle est devinée sur le titre et le résumé (`langueProbable`), et seuls les livres en français entrent dans la réserve.
 
 Chacune rend `{ livres: [{ cle, editions, livre }], erreurs: ['apple', …] }`. `livre` est la fiche composée par `composerLivre(editions)` (titre, auteur, série, tome, année de première parution, résumé nettoyé et sa source, couvertures candidates). Les éditions écartées (audio, gros caractères, club, scolaire, BD, jeunesse) restent dans leur groupe pour le résumé ; disques, revues et autres langues sont retirés. `rangerLivres(db, livres, maintenant)` (serveur/livres.mjs) les range dans le catalogue partagé.
 
@@ -120,6 +132,14 @@ Déjà lus : une lecture a un avis (`aime`, `bof` ou `null` pour non noté), un 
 
 Côté serveur (serveur/lectures.mjs), pour l'import et l'écran de tri : `ajouterLecture(db, compteId, livreId, { quand, aTrier })` crée une lecture si elle n'existe pas, sans toucher Ma liste ni une lecture existante, et rend vrai si elle l'a créée ; `noterLecture`, `pasEncoreLu`, `marquerLu`, `supprimerLecture` et `enTransaction` (SAVEPOINT, s'imbrique) font le reste.
 
+Écran de tri (serveur/tri.mjs, app/tri.js) : les lectures `a_trier`, un livre à la fois.
+- `GET /api/tri` : `{ reste, ouvrir, livres }`. Les livres d'un même auteur se suivent, chaque série dans l'ordre des tomes ; les livres « passés » viennent après, du plus anciennement passé au plus récent. `ouvrir` dit si l'écran s'ouvre tout seul : il reste des livres et le compte n'a pas dit « J'arrête pour aujourd'hui » ce jour-là (heure de Paris).
+- `POST /api/tri/:id/passer` : le livre reste à trier, en fin de file (table `tri_passes`) ; `{ reste }`, 404 s'il n'est pas à trier.
+- `POST /api/tri/pause` : « J'arrête pour aujourd'hui » (table `tri_pauses`).
+- ❤️ et 😐 passent par `PUT /api/lus/:id { avis }`, 📥 par `POST /api/lus/:id/pas-encore-lu`.
+
+Le compteur « Encore N livres à trier » en haut de Déjà lus rouvre l'écran.
+
 ### À découvrir : réserve, score, tirage
 
 La **collecte** (`creerCollecte`, serveur/collecte.mjs) remplit la table `reserve`. Elle parcourt des familles de requêtes (`FAMILLES`), dans l'ordre ; chacune rend ses demandes par priorité, `{ cle, libelle, chercher(catalogue, { depuis }) }` :
@@ -131,17 +151,32 @@ La **collecte** (`creerCollecte`, serveur/collecte.mjs) remplit la table `reserv
 
 Les requêtes BnF sont incrémentales : `depuis` est la veille de la dernière fois que la demande a été faite (six mois la première fois). `creerApp({ famillesCollecte: ['auteurs-lus'] })` restreint les familles (tests). Une tranche fait au plus `max` demandes (20 par défaut) ; une demande faite il y a moins de 7 jours attend (sauf `forcer`). Ce qui revient passe par `rangerLivres`, `enrichisseur.planifier` puis la réserve. Si une source échoue, la tranche s'arrête et la demande sera reprise. Le déclencheur est `app.collecte(options)`, qui rend un bilan `{ faites, nouveaux, restantes, arret }` ; la commande `npm run collecte` et les tests l'appellent.
 
-La **collecte nocturne** (`app.collecteNocturne.passer()`, serveur/collecte-nocturne.mjs) enchaîne les tranches chaque nuit à `heureCollecte` (heure de Paris, été comme hiver), jusqu'à 300 requêtes, ce qui laisse de la marge sous le quota Google. Elle ne passe qu'une fois par nuit (la nuit faite est notée dans la table `taches`) et rattrape une nuit manquée au démarrage s'il fait encore nuit (avant 7 h). `serveur/index.mjs` l'appelle chaque minute ; `creerApp` ne démarre aucune minuterie, et les tests appellent `passer()` en réglant l'horloge. Une source en panne arrête la nuit ; la suivante reprend où elle s'était arrêtée.
+La **collecte nocturne** (`app.collecteNocturne.passer()`, serveur/collecte-nocturne.mjs) enchaîne les tranches chaque nuit à `heureCollecte` (heure de Paris, été comme hiver), jusqu'à 300 requêtes, ce qui laisse de la marge sous le quota Google. Elle ne passe qu'une fois par nuit (la nuit faite est notée dans la table `taches`) et rattrape une nuit manquée au démarrage s'il fait encore nuit (avant 7 h). `serveur/index.mjs` l'appelle chaque minute ; `creerApp` ne démarre aucune minuterie, et les tests appellent `passer()` en réglant l'horloge. La BnF ou Apple en panne arrête la nuit, et la suivante reprend où elle s’était arrêtée ; sans Google (pas de clé, panne ou quota sur 24 h atteint), la collecte continue avec la BnF et Apple.
 
 Dans la réserve, l'année d'un livre est celle de sa première parution : un tome ne peut pas être paru après le tome suivant de sa série (les rééditions numériques d'Apple ne passent pas pour des nouveautés).
 
 Le **profil** (`profilDuCompte`, serveur/profil.mjs) vient des lectures : un auteur gagne 1 par livre aimé, 0,4 par livre non noté ou à trier, perd 0,75 par « bof » ; « Ça me tente » ajoute 0,6, « Pas pour moi » retire 0,3 (l'affinité est `tanh` de cette somme). Les sous-genres sont répartis de la même façon. Les auteurs proches partagent une collection (ou un éditeur) avec un livre aimé.
 
-Le **score** (serveur/score.mjs) somme les critères de `CRITERES` (auteur 0,25, proche 0,15, sous-genre 0,15, nouveauté 0,07, chats 0,05, popularité 0,03). La raison vient du critère qui pèse le plus et qui a quelque chose à dire. Un critère : `{ nom, poids, valeur(livre, profil, ctx), raison(livre, detail, ctx), plafond? }` ; `plafond` limite le nombre de livres que ce critère domine dans une série de 3.
+Le **score** (serveur/score.mjs) somme les critères de `CRITERES` (tome suivant 0,30, auteur 0,25, proche 0,15, sous-genre 0,15, nouveauté 0,07, chats 0,05, popularité 0,03). La raison vient du critère qui pèse le plus et qui a quelque chose à dire. Un critère : `{ nom, poids, valeur(livre, profil, ctx), raison(livre, detail, ctx), plafond? }` ; `plafond` limite le nombre de livres que ce critère domine dans une série de 3.
 
-Le **tirage** (serveur/tirage.mjs) enregistre chaque suggestion (`suggestions` : compte, jour de Paris, rang, livre, critère, raison). Exclus : livres lus, dans Ma liste, écartés par « Pas pour moi », inconnus (sans édition). Dans une série : un auteur une seule fois, les sous-genres alternent selon les proportions du profil ; une place sur dix (sur toutes les suggestions du compte) va à un auteur jamais lu (raison « Une découverte »). Un livre suggéré ces 30 derniers jours passe après les autres.
+Le **tirage** (serveur/tirage.mjs) enregistre chaque suggestion (`suggestions` : compte, jour de Paris, rang, livre, critère, raison). Exclus : livres lus, dans Ma liste, écartés par « Pas pour moi », inconnus (sans autre édition que celle du nom de fichier, `SQL_LIVRE_CONNU`). Dans une série : un auteur une seule fois, les sous-genres alternent selon les proportions du profil ; une place sur dix (sur toutes les suggestions du compte) va à un auteur jamais lu (raison « Une découverte »). Un livre suggéré ces 30 derniers jours passe après les autres.
 
 Côté HTTP : `GET /api/suggestions` (les 3 du jour, tirées au premier appel ; un livre écarté en disparaît), `POST /api/suggestions/encore` (3 de plus), `PUT /api/suggestions/:id/reaction` avec `{ "reaction": "tente" | "pas-pour-moi" }`. Chaque suggestion porte `raison`, `critere`, `rang`, `resume` (court) et `etat`, qui a gagné la clé `reaction`.
+
+### Import, livres inconnus et séries
+
+La commande `npm run import` n'appelle que trois routes, qui sont son seam de test :
+- `POST /api/import/decoder { lignes }` : titre, auteur, série et tome de chaque ligne (`serveur/noms-de-fichiers.mjs`), avec `importe` (id du livre si la ligne est déjà importée par ce compte). Sur une liste, les graphies d'un auteur et d'une série sont harmonisées.
+- `POST /api/import/chercher { titre, auteur, serie, tome }` : `{ confiance, livre, candidats, erreurs }`. `confiance` vaut `sure` (un seul livre de même titre et auteur, de même tome s'il en a un), `douteuse`, `introuvable` (aucune source ne le connaît) ou `indisponible` (rien trouvé et une source n'a pas répondu, quota Google compris : à retenter).
+- `PUT /api/import/lecture { ligne, livreId?, titre, auteur, serie, tome }` : lecture « à trier » sur le livre choisi, ou, sans `livreId`, sur un **livre inconnu** fait du nom de fichier. Une ligne déjà importée par le compte n'est pas refaite (table `imports`).
+
+Le nom de fichier devient une édition de `source = 'fichier'` (titre, auteur, série et tome du nom ; `ref` = la ligne). `composerLivre` ne s'en sert qu'en dernier recours : titre et auteur d'un livre inconnu, série et tome quand aucune source n'en donne. Un livre **inconnu** n'a que des éditions « fichier » : `estConnu(db, id)` et la condition SQL `SQL_LIVRE_CONNU` (serveur/livres.mjs) le disent, et la fiche porte `connu`. Les suggestions écartent les livres inconnus (`candidatsDuCompte`, serveur/reserve.mjs). Si une source trouve plus tard le même titre et auteur, il rejoint le même livre (même clé) et devient connu.
+
+Séries : `livres.serie` et `livres.tome` viennent des sources d'abord (série BnF, puis titre Apple ou Google « Hamish Macbeth 15 - … », « … (Série - tome 3) »), du nom de fichier sinon. Une série est `cleSerie(nom, auteur)` (serveur/catalogue/texte.mjs) : le nom normalisé sans articles ni habillage (« enquête », « thriller », « série », « tome »…) et `cleAuteur(auteur)`. « Une enquête du commissaire Dupin » (BnF) et « Commissaire Dupin » (fichier), ou « Agatha Raisin enquête » (Apple) et « Agatha Raisin » (fichier), sont donc la même série. Le nom affiché vient de la première mention ; le tome, de la première mention de la même série qui en donne un (un nom de fichier complète le tome que la BnF tait).
+
+Le **tome suivant** (serveur/series.mjs, `tomesSuivants(db, compteId)`, calculé une fois par tirage) : pour chaque série où le compte a lu un tome numéroté, le plus petit tome connu des sources, ni lu, ni dans Ma liste, ni écarté, au-dessus du plus haut tome lu. Si les deux derniers tomes lus (dans l'ordre des tomes) sont « Bof », la série ne propose plus rien ; une série dont aucune source ne numérote les tomes non plus. Critère `tome-suivant` : 0,30, `plafond: 1`, raison « Tome 12 de Hamish Macbeth », « Tome 28 des Enquêtes en Bretagne ».
+
+Google Books : le catalogue compte ses appels sur 24 h glissantes (`quotaGoogle`, 1 000 par défaut) ; au-delà, Google est sauté et noté dans `erreurs`.
 
 ### PWA et hors connexion
 

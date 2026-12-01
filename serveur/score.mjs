@@ -8,10 +8,9 @@
 // `plafond` limite le nombre de livres dominés par ce critère dans une série
 // de 3 (tirage.mjs).
 //
-// Ticket 09 : le « tome suivant » (0,30) s'ajoute en tête de CRITERES, avec
-// `plafond: 1` (au plus un tome suivant par série de 3) et sa raison
-// (« Tome 28 des Enquêtes en Bretagne »). `ctx` peut porter ce qu'il faut
-// calculer une fois par tirage (tomes suivants du compte).
+// `ctx` porte ce qui se calcule une fois par tirage : `tomesSuivants`, les
+// tomes suivants des séries du compte (series.mjs).
+import { deLaSerie } from './series.mjs';
 
 // Un livre paru dans les 18 derniers mois est une nouveauté. Les sources ne
 // donnent souvent que l'année : on compare à l'année d'il y a 18 mois.
@@ -46,6 +45,14 @@ function popularite(livre) {
 }
 
 export const CRITERES = [
+  {
+    // Au plus un tome suivant par série de 3 suggestions : de la place pour les découvertes.
+    nom: 'tome-suivant',
+    poids: 0.3,
+    plafond: 1,
+    valeur: (l, _, ctx) => (ctx.tomesSuivants?.has(l.id) ? 1 : 0),
+    raison: (l) => `Tome ${l.tome} ${deLaSerie(l.serie)}`,
+  },
   {
     nom: 'auteur',
     poids: 0.25,

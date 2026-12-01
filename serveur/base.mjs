@@ -165,6 +165,29 @@ CREATE TABLE IF NOT EXISTS amorces (
   auteur    TEXT    NOT NULL,
   PRIMARY KEY (compte_id, auteur)
 );
+
+-- Lignes importées par un compte depuis ses noms de fichiers (serveur/import.mjs) :
+-- une relance ne refait pas une ligne déjà importée.
+CREATE TABLE IF NOT EXISTS imports (
+  compte_id  INTEGER NOT NULL REFERENCES comptes(id) ON DELETE CASCADE,
+  ligne      TEXT    NOT NULL,
+  livre_id   INTEGER NOT NULL REFERENCES livres(id) ON DELETE CASCADE,
+  importe_le TEXT    NOT NULL,
+  PRIMARY KEY (compte_id, ligne)
+);
+
+-- Écran de tri (serveur/tri.mjs) : les livres « passés », remis en fin de file,
+-- et le jour où le compte a dit « J'arrête pour aujourd'hui ».
+CREATE TABLE IF NOT EXISTS tri_passes (
+  compte_id INTEGER NOT NULL REFERENCES comptes(id) ON DELETE CASCADE,
+  livre_id  INTEGER NOT NULL REFERENCES livres(id) ON DELETE CASCADE,
+  passe_le  TEXT    NOT NULL,
+  PRIMARY KEY (compte_id, livre_id)
+);
+CREATE TABLE IF NOT EXISTS tri_pauses (
+  compte_id INTEGER PRIMARY KEY REFERENCES comptes(id) ON DELETE CASCADE,
+  jour      TEXT    NOT NULL  -- AAAA-MM-JJ, heure de Paris
+);
 `;
 
 /** @param {string} chemin fichier de la base, ou ':memory:' pour les tests */

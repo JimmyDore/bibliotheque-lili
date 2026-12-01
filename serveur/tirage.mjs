@@ -4,7 +4,7 @@
 //
 // Règles d'une série de 3 :
 //   - pas deux livres du même auteur ;
-//   - un critère à `plafond` (le tome suivant, ticket 09) ne domine pas plus
+//   - un critère à `plafond` (le tome suivant) ne domine pas plus
 //     de `plafond` livres ;
 //   - les sous-genres alternent selon les proportions du profil ;
 //   - une place sur dix (sur toutes les suggestions du compte) va à un auteur
@@ -12,6 +12,7 @@
 import { candidatsDuCompte } from './reserve.mjs';
 import { profilDuCompte, cleDAuteur } from './profil.mjs';
 import { scorer, CRITERES, RAISON_DECOUVERTE } from './score.mjs';
+import { tomesSuivants } from './series.mjs';
 
 export const PAR_SERIE = 3;
 const UNE_PLACE_SUR = 10;
@@ -53,7 +54,7 @@ export const suggestionsTirees = (db, compteId, jour) =>
 export function tirer(db, compteId, maintenant, { n = PAR_SERIE, completer = false, criteres = CRITERES } = {}) {
   const jour = jourDe(maintenant);
   const profil = profilDuCompte(db, compteId);
-  const ctx = { maintenant, db, compteId, profil };
+  const ctx = { maintenant, db, compteId, profil, tomesSuivants: tomesSuivants(db, compteId) };
   const tirees = db
     .prepare(
       `SELECT s.rang, s.livre_id, s.critere, l.auteur, c.sous_genre AS sousGenre

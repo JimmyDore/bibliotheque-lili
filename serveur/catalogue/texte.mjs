@@ -61,7 +61,11 @@ export function decouperTitre(brut = '') {
   for (const f of FORMES_SERIE) {
     const m = titre.match(f.re);
     if (m) {
-      const serie = m[f.serie].replace(/^(?:un|une)\s+/i, '').trim();
+      // « Les Enquêtes de Lady Rose - tome 1 - … » : le mot « tome » n'est pas la série.
+      const serie = m[f.serie]
+        .replace(/^(?:un|une)\s+/i, '')
+        .replace(/[\s,]*[-–—]?\s*(?:tome|t\.|livre|vol\.?|volume|n°)$/i, '')
+        .trim();
       return { titre: m[f.titre].trim(), serie, tome: Number(m[f.tome]) };
     }
   }
@@ -86,6 +90,25 @@ export function cleAuteur(nom) {
   return jetons(nom).sort().join(' ');
 }
 
+// Mots qui habillent un nom de série sans le désigner : les sources et les noms
+// de fichiers disent « Une enquête du commissaire Dupin » et « Commissaire Dupin »,
+// « Agatha Raisin enquête » et « Agatha Raisin », « Un thriller FBI Remi Laurent »
+// et « FBI Remi Laurent », « La série de thrillers Warriors » et « Warriors ».
+const HABILLAGE_SERIE = new Set([
+  'enquete', 'enquetes', 'thriller', 'thrillers', 'serie', 'series', 'saga', 'tome', 'tomes', 't',
+  'livre', 'livres', 'vol', 'volume', 'roman', 'romans', 'polar', 'polars', 'nouvelle', 'nouvelles',
+]);
+
+/**
+ * Clé d'une série : son nom sans articles ni habillage (« enquête », « thriller »…),
+ * et la clé de son auteur. Deux noms d'une même série chez un même auteur
+ * donnent la même clé ; null sans nom.
+ */
+export function cleSerie(nom, auteur) {
+  const mots = normaliser(nom ?? '').split(' ').filter((m) => m && !VIDES.has(m) && !HABILLAGE_SERIE.has(m));
+  return mots.length ? `${mots.join(' ')}|${cleAuteur(auteur ?? '')}` : null;
+}
+
 /** Clé d'un livre : titre principal normalisé + auteur principal. */
 export function cleLivre(titre, auteur) {
   return `${normaliser(titrePrincipal(decouperTitre(titre).titre))}|${cleAuteur(auteur)}`;
@@ -97,7 +120,8 @@ const part = (q, t) => (t.length ? q.filter((m) => t.includes(m)).length / t.len
 /** Le titre correspond assez : tous les mots demandés y sont, et ils en font au moins la moitié. */
 export function titreCorrespond(demande, titre) {
   const q = jetons(demande);
-  const t = jetons(titrePrincipal(titre));
+  // « Hamish Macbeth 22 - Coup de balai » : le titre est après la série.
+  const t = jetons(titrePrincipal(decouperTitre(titre).titre));
   return q.length > 0 && inclus(q, t) && part(q, t) >= 0.5;
 }
 

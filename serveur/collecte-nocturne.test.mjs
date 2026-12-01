@@ -103,7 +103,7 @@ test('la collecte se lance seule chaque nuit à l’heure de Paris, une fois par
   assert.deepEqual((await nuit()).faites, ['M.C. Beaton']);
 });
 
-test('les tranches tiennent les quotas : Google plafonné par jour, Apple à 20 appels par minute', async () => {
+test('les tranches tiennent les quotas : Google plafonné sur 24 h, Apple à 20 appels par minute', async () => {
   const vrai = rejouer('auteur-mc-beaton', 'auteur-donna-leon', 'auteur-jean-luc-bannalec');
   const horloge = { maintenant: () => new Date(0) };
   const appelsApple = [];
@@ -111,25 +111,25 @@ test('les tranches tiennent les quotas : Google plafonné par jour, Apple à 20 
     if (String(url).includes('itunes.apple.com')) appelsApple.push(horloge.maintenant().getTime());
     return vrai(url, init);
   };
-  const n = await bancNuit({ fetch, app: { famillesCollecte: ['auteurs-lus'], quotaGoogle: 2 } });
+  const n = await bancNuit({ fetch, app: { famillesCollecte: ['auteurs-lus'], quotaGoogle: 5 } });
   horloge.maintenant = n.b.maintenant;
   const google = () => vrai.appels.filter((a) => a.url.includes('googleapis.com')).length;
+  // Trois recherches dans la journée du 12 : 3 appels à Google sur 5.
   for (const auteur of ['M.C. Beaton', 'Donna Leon', 'Jean-Luc Bannalec']) await n.lu((await n.livresDe(auteur))[0].id, 'aime');
+  assert.equal(google(), 3);
 
   n.b.regler('2026-12-13T02:30:00Z');
-  const avant = google();
   const nuit = await n.b.app.collecteNocturne.passer();
   assert.equal(nuit.faites.length, 3);
   assert.equal(nuit.arret, null, 'Google à court de quota n’arrête pas la collecte');
-  assert.equal(google() - avant, 2, 'pas plus de 2 appels à Google ce jour-là');
-  // Le quota épuisé vaut aussi pour la recherche de la journée.
+  assert.equal(google(), 5, 'pas plus de 5 appels à Google sur 24 h');
+  // Le quota atteint vaut aussi pour la recherche.
   await n.livresDe('M.C. Beaton');
-  assert.equal(google() - avant, 2);
+  assert.equal(google(), 5);
 
-  n.b.regler('2026-12-14T02:30:00Z');
-  const lendemain = google();
+  n.b.regler('2026-12-14T02:30:00Z'); // 24 h plus tard, le quota est revenu
   await n.b.app.collecte({ forcer: true });
-  assert.equal(google() - lendemain, 2, 'le quota repart chaque jour');
+  assert.equal(google(), 8, 'le quota revient au bout de 24 h');
 
   // Apple : jamais plus de 20 appels sur une minute glissante (horloge du banc).
   for (const t of appelsApple) assert.ok(appelsApple.filter((u) => u > t - 60_000 && u <= t).length <= 20);

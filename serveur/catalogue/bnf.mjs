@@ -23,7 +23,10 @@ export const bnf = {
   // et les guillemets ne peuvent pas casser la requête CQL.
   parAuteur: (auteur) => `bib.author all "${normaliser(auteur)}" and bib.doctype any "a"`,
   parTitre: (titre) => `bib.title all "${normaliser(titre)}"`,
-  parTitreEtAuteur: (titre, auteur) => `bib.title all "${normaliser(titre)}" and bib.author all "${normaliser(auteur)}"`,
+  // Les initiales recollées (« mc » pour M.C. Beaton) ne sont pas dans l'index
+  // de la BnF : seulement les mots du nom, l'auteur est revérifié ensuite.
+  parTitreEtAuteur: (titre, auteur) =>
+    `bib.title all "${normaliser(titre)}" and bib.author all "${normaliser(auteur).split(' ').filter((m) => m.length > 2).join(' ') || normaliser(auteur)}"`,
   // Collecte incrémentale : les notices de livres créées ou modifiées depuis
   // une date (AAAA-MM-JJ), d'un éditeur, d'une collection, ou d'un mot du titre.
   parEditeur: (editeur, depuis) => `bib.publisher all "${jetons(editeur).join(' ')}"${livresDepuis(depuis)}`,

@@ -19,6 +19,8 @@ import { creerCatalogue } from './catalogue/index.mjs';
 import { routesChercher, routesLivres } from './routes-livres.mjs';
 import { routesListe } from './routes-liste.mjs';
 import { routesLus } from './routes-lus.mjs';
+import { routesImport } from './routes-import.mjs';
+import { routesTri } from './routes-tri.mjs';
 import { creerEnrichisseur } from './enrichissement.mjs';
 import { creerCollecte, FAMILLES } from './collecte.mjs';
 import { creerCollecteNocturne } from './collecte-nocturne.mjs';
@@ -67,7 +69,7 @@ const EXTENSIONS_SERVIES = new Set(Object.keys(TYPES));
  * @param {string} [options.dossierApp] dossier des fichiers servis
  * @param {(ms: number) => Promise<void>} [options.attendre] pause entre deux appels aux sources
  * @param {string} [options.cleGoogle] clé Google Books ; sans elle, Google n'est pas appelé
- * @param {number} [options.quotaGoogle] appels à Google Books par jour au plus (1 000 par défaut)
+ * @param {number} [options.quotaGoogle] appels à Google Books sur 24 h (défaut 1 000)
  * @param {object} [options.catalogue] module catalogue déjà construit (sinon créé ici)
  * @param {string} [options.cleAnthropic] clé de l'API Anthropic ; sans elle, Haiku n'est pas appelé
  * @param {(message: string) => void} [options.journal] où noter les incidents des tâches de fond
@@ -183,6 +185,8 @@ export function creerApp({
   app.route('/api/liste', routesListe(deps));
   app.route('/api/lus', routesLus(deps));
   app.route('/api/suggestions', routesSuggestions(deps));
+  app.route('/api/import', routesImport(deps));
+  app.route('/api/tri', routesTri(deps));
   // Les routes des tickets suivants se montent ici : app.route('/api/x', routesX(deps)).
 
   app.all('/api/*', (c) => c.json({ erreur: 'Introuvable' }, 404));

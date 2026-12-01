@@ -13,8 +13,9 @@
 // plus `max` demandes partent par tranche (les limites d'appels des sources),
 // les autres attendent la tranche suivante. Ce que rend une demande est rangé
 // au catalogue, enrichi (Haiku en tâche de fond) et ajouté à la réserve.
-// Si une source échoue, la collecte s'arrête proprement : la demande n'est pas
-// notée faite et sera reprise au passage suivant.
+// Si la BnF ou Apple échoue, la collecte s'arrête proprement : la demande
+// n'est pas notée faite et sera reprise au passage suivant. Sans Google (pas
+// de clé, panne, quota atteint), elle continue.
 //
 // La collecte nocturne (serveur/collecte-nocturne.mjs) enchaîne les tranches
 // chaque nuit ; `npm run collecte` en lance une à la main.
@@ -226,9 +227,13 @@ export function creerCollecte({ db, catalogue, enrichisseur, maintenant, journal
         const ids = rangerLivres(db, livres, maintenant).map((l) => l.id);
         enrichisseur.planifier(ids);
         bilan.nouveaux += ajouterALaReserve(db, ids, famille.nom, quand);
-        if (erreurs.length) {
-          bilan.arret = { demande: d.libelle, sources: erreurs };
-          journal(`Collecte arrêtée sur « ${d.libelle} » : ${erreurs.join(', ')} en erreur ; reprise au prochain passage.`);
+        // Google Books n'est qu'un renfort : en panne ou à court de quota, la
+        // collecte se passe de lui. La BnF ou Apple en panne l'arrêtent.
+        if (erreurs.includes('google')) journal(`Collecte de « ${d.libelle} » sans Google Books (en panne ou quota atteint).`);
+        const bloquantes = erreurs.filter((s) => s !== 'google');
+        if (bloquantes.length) {
+          bilan.arret = { demande: d.libelle, sources: bloquantes };
+          journal(`Collecte arrêtée sur « ${d.libelle} » : ${bloquantes.join(', ')} en erreur ; reprise au prochain passage.`);
           return bilan;
         }
         noter.run(d.cle, famille.nom, quand, ids.length);

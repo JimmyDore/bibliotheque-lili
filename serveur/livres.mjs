@@ -3,6 +3,7 @@
 // recherche en apporte de nouvelles.
 import { composerLivre, PROVENANCES } from './catalogue/index.mjs';
 import { classementDuLivre } from './classements.mjs';
+import { enTransaction } from './lectures.mjs';
 
 const enEdition = (r) => ({
   source: r.source,
@@ -35,15 +36,8 @@ export const editionsDuLivre = (db, id) =>
  * @param {() => Date} maintenant
  */
 export function rangerLivres(db, groupes, maintenant) {
-  const ids = [];
-  db.exec('BEGIN');
-  try {
-    for (const g of groupes) ids.push(rangerGroupe(db, g, maintenant().toISOString()));
-    db.exec('COMMIT');
-  } catch (e) {
-    db.exec('ROLLBACK');
-    throw e;
-  }
+  const quand = maintenant().toISOString();
+  const ids = enTransaction(db, () => groupes.map((g) => rangerGroupe(db, g, quand)));
   return ids.map((id) => livreParId(db, id));
 }
 
@@ -90,6 +84,15 @@ function rangerGroupe(db, { cle, editions }, quand) {
   return id;
 }
 
+/**
+ * Condition SQL « le livre est connu » : au moins une édition d'une source
+ * (BnF, Apple, Google). Un livre inconnu n'a qu'une édition « fichier », venue
+ * de l'import. S'emploie sur une requête où la table `livres` est visible.
+ */
+export const SQL_LIVRE_CONNU = `EXISTS (SELECT 1 FROM editions WHERE editions.livre_id = livres.id AND editions.source != 'fichier')`;
+
+export const estConnu = (db, id) => Boolean(db.prepare(`SELECT ${SQL_LIVRE_CONNU} AS connu FROM livres WHERE id = ?`).get(id)?.connu);
+
 /** La ligne d'un livre, ou undefined. */
 export const livreParId = (db, id) => db.prepare('SELECT * FROM livres WHERE id = ?').get(id);
 
@@ -119,8 +122,10 @@ export function fiche(db, id) {
     resumeOrigine: l.resume,
     resumeReecrit: Boolean(c?.resume),
     provenance: l.resume_source ? PROVENANCES[l.resume_source] : null,
+    // Un livre inconnu ne vient que d'un nom de fichier importé : aucune source ne le connaît.
+    connu: estConnu(db, id),
     classement: c && { genre: c.genre, sousGenre: c.sousGenre, chats: c.chats, ton: c.ton, jeunesse: c.jeunesse, par: c.par },
-    editions: editionsDuLivre(db, id).map((e) => ({
+    editions: editionsDuLivre(db, id).filter((e) => e.source !== 'fichier').map((e) => ({
       source: PROVENANCES[e.source],
       editeur: e.editeur,
       annee: e.annee,
