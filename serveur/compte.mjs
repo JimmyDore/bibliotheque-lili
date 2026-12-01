@@ -8,10 +8,8 @@
 // En production : ssh hetzner docker exec bibliotheque-lili-web npm run compte -- …
 // L'URL de connexion (qui contient le code) n'est qu'affichée : elle n'est
 // écrite nulle part ailleurs, et la base n'en garde que le sha256.
-import { mkdirSync } from 'node:fs';
-import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { ouvrirBase, FICHIER_BASE } from './base.mjs';
+import { lireConfig, ouvrirDonnees } from './config.mjs';
 import { creerCompte, regenererCode, listerComptes, compteParId } from './comptes.mjs';
 import { reglerAmorce } from './profil.mjs';
 
@@ -70,10 +68,8 @@ export function executer(args, { db, urlBase, sortie = console.log, erreur = con
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const dossier = process.env.DATA_DIR?.trim() || './donnees';
-  mkdirSync(dossier, { recursive: true });
-  const db = ouvrirBase(join(dossier, FICHIER_BASE));
-  const urlBase = process.env.APP_URL?.trim() || 'https://library.jimmydore.fr';
-  process.exitCode = executer(process.argv.slice(2), { db, urlBase });
+  const config = lireConfig();
+  const db = ouvrirDonnees(config.dossierDonnees);
+  process.exitCode = executer(process.argv.slice(2), { db, urlBase: config.urlApp });
   db.close();
 }

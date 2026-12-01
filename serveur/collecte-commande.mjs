@@ -7,10 +7,8 @@
 // En production : ssh hetzner docker exec bibliotheque-lili-web npm run collecte
 // Même base et mêmes clés que le serveur (DATA_DIR, GOOGLE_BOOKS_KEY,
 // ANTHROPIC_API_KEY). La commande attend la fin de l'enrichissement par Haiku.
-import { mkdirSync } from 'node:fs';
-import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { ouvrirBase, FICHIER_BASE } from './base.mjs';
+import { lireConfig, ouvrirDonnees } from './config.mjs';
 import { creerApp } from './app.mjs';
 
 const { values } = parseArgs({ options: { max: { type: 'string' }, forcer: { type: 'boolean', default: false } } });
@@ -20,15 +18,14 @@ if (max !== undefined && !(Number.isInteger(max) && max > 0)) {
   process.exit(2);
 }
 
-const dossier = process.env.DATA_DIR?.trim() || './donnees';
-mkdirSync(dossier, { recursive: true });
-const db = ouvrirBase(join(dossier, FICHIER_BASE));
+const config = lireConfig();
+const db = ouvrirDonnees(config.dossierDonnees);
 const app = creerApp({
   db,
   // L'app n'est pas servie : le secret ne signe aucun cookie ici.
-  secretSession: process.env.SESSION_SECRET || 'collecte-a-la-main',
-  cleGoogle: process.env.GOOGLE_BOOKS_KEY?.trim() || null,
-  cleAnthropic: process.env.ANTHROPIC_API_KEY?.trim() || null,
+  secretSession: config.secretSession || 'collecte-a-la-main',
+  cleGoogle: config.cleGoogle,
+  cleAnthropic: config.cleAnthropic,
   journal: (m) => console.warn(m),
 });
 

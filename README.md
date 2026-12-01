@@ -39,7 +39,9 @@ Variables : `SESSION_SECRET` (obligatoire), `DATA_DIR` (défaut `./donnees`, ign
 
 ```
 serveur/   Node + Hono + node:sqlite
-  index.mjs      point d'entrée, seul lecteur de process.env
+  index.mjs      point d'entrée du serveur
+  config.mjs     seul lecteur de process.env : lireConfig() pour les points d'entrée (index, compte, collecte-commande), URL_PRODUCTION
+  paris.mjs      heure et jour de Paris (aParis, jourDe), pour le tirage, le tri et la collecte nocturne
   app.mjs        creerApp(options) : fabrique l'app, sans entrée-sortie à l'import
   base.mjs       ouverture SQLite et schéma (CREATE TABLE IF NOT EXISTS)
   comptes.mjs    comptes à code secret (la base ne garde que le sha256)
@@ -94,7 +96,7 @@ outils/    commandes locales jamais déployées
 
 ### Ajouter des routes
 
-`creerApp` reçoit ses dépendances par options : `db`, `secretSession`, `maintenant` (horloge), `fetch`, `cookieSecure`, `dossierApp`, plus toute autre clé (client Anthropic, configuration…) rangée dans `deps`. Un module de routes exporte `routesX(deps)`, rend un `new Hono()`, et se monte dans `app.mjs` par `app.route('/api/x', routesX(deps))`. Sous `/api/*`, le compte connecté est dans `c.get('compte')`, et sans cookie valide la réponse est un 401.
+Dans `serveur/`, seul `config.mjs` lit `process.env` : une nouvelle variable s’ajoute à `lireConfig()`, et le point d’entrée la passe à `creerApp`. Les outils de `outils/` (enregistrements, icônes, import) lisent leurs propres variables. `creerApp` reçoit ses dépendances par options : `db`, `secretSession`, `maintenant` (horloge), `fetch`, `cookieSecure`, `dossierApp`, plus toute autre clé (client Anthropic, configuration…) rangée dans `deps`. Un module de routes exporte `routesX(deps)`, rend un `new Hono()`, et se monte dans `app.mjs` par `app.route('/api/x', routesX(deps))`. Sous `/api/*`, le compte connecté est dans `c.get('compte')`, et sans cookie valide la réponse est un 401.
 
 ### Catalogue (sources externes)
 

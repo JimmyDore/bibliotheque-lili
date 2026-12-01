@@ -20,11 +20,11 @@ import { parseArgs } from 'node:util';
 import jsQR from 'jsqr';
 import { PNG } from 'pngjs';
 import { construireCarte } from './gabarit.mjs';
+import { URL_PRODUCTION } from '../../serveur/config.mjs';
 
 const RACINE = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 export const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 export const SORTIE_DEFAUT = join(homedir(), 'Documents', 'bibliotheque-lili-donnees', 'carte');
-const URL_BASE = 'https://library.jimmydore.fr';
 const CODE_VALIDE = /^[a-z2-7]{32}$/;
 
 const dataUri = (fichier, type) => `data:${type};base64,${readFileSync(fichier).toString('base64')}`;
@@ -68,7 +68,7 @@ export function extraireCode(saisie) {
  * Produit les deux PDF dans `sortie`, puis relit le QR code de chacun.
  * @returns {{ a6: string, a4: string, verifications: { pdf: string, ok: boolean }[] }}
  */
-export function produireCarte({ code, sortie = SORTIE_DEFAUT, urlBase = URL_BASE }) {
+export function produireCarte({ code, sortie = SORTIE_DEFAUT, urlBase = URL_PRODUCTION }) {
   code = extraireCode(code);
   const dossier = resolve(sortie);
   if (dossier === RACINE || dossier.startsWith(RACINE + '/')) throw new Error('le dossier de sortie doit être hors du repo.');

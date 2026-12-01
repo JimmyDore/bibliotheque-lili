@@ -21,8 +21,7 @@ import { readFileSync } from 'node:fs';
 import { createInterface } from 'node:readline/promises';
 import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
-
-const URL_PROD = 'https://library.jimmydore.fr';
+import { URL_PRODUCTION } from '../serveur/config.mjs';
 
 /** Le code seul, qu'on donne le code ou l'URL /c/<code>. */
 const extraireCode = (saisie) => {
@@ -169,7 +168,7 @@ async function lireCode() {
 async function principal() {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
-    options: { url: { type: 'string', default: URL_PROD }, 'sans-revue': { type: 'boolean', default: false } },
+    options: { url: { type: 'string', default: URL_PRODUCTION }, 'sans-revue': { type: 'boolean', default: false } },
   });
   if (positionals.length !== 1) throw new Error('Usage : npm run import -- <fichier.txt> [--url <adresse>] [--sans-revue]');
   const lignes = readFileSync(positionals[0], 'utf8').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
