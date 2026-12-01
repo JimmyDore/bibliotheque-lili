@@ -45,6 +45,9 @@ serveur/   Node + Hono + node:sqlite
   classements.mjs  table `classements` : genre, sous-genre, chats, ton, jeunesse, résumé réécrit
   routes-livres.mjs  /api/chercher et /api/livres/:id(/couverture)
   couverture-dessinee.mjs  couverture SVG d'un livre sans image
+  envies.mjs     Ma liste : les envies d'un compte et leur statut
+  etat-compte.mjs  état d'un livre pour le compte connecté, joint à chaque livre renvoyé
+  routes-liste.mjs  /api/liste
   enregistrements/  vraies réponses des sources, rejouées par les tests
   banc.mjs       banc de test partagé (serveur en mémoire)
   *.test.mjs     tests, à côté du code
@@ -82,6 +85,10 @@ Le classement est dans la table `classements` et se lit par `classementDuLivre(d
 La fiche (`GET /api/livres/:id`) porte `resume` (réécrit, sinon d'origine), `resumeOrigine`, `resumeReecrit` et `classement`.
 
 Côté HTTP : `GET /api/chercher?q=…`, `?titre=…&auteur=…`, `?auteur=…` ; `GET /api/livres/:id` ; `GET /api/livres/:id/couverture` (téléchargée une fois et gardée en base, sinon dessinée).
+
+Chaque livre renvoyé (recherche, fiche, Ma liste) porte `etat`, l'état du compte connecté : `{ liste: { statut, ajoute_le } | null }`. `avecEtat(db, compteId, livres)` (serveur/etat-compte.mjs) le calcule pour une liste de livres en une requête ; une nouvelle notion du compte (Déjà lus…) s'y ajoute comme une clé de plus. Côté front, `texteEtat(etat)` (app/etat.js) le dit en mots.
+
+Ma liste : `GET /api/liste` (rangée par statut, « à chercher » d'abord, puis du plus récent au plus ancien) ; `PUT /api/liste/:id` ajoute le livre « à chercher » sans toucher au statut s'il y est déjà, ou change son statut avec `{ "statut": "a-chercher" | "trouve" | "telecharge" | "introuvable" }` ; `DELETE /api/liste/:id` le retire. PUT et DELETE rendent `{ id, etat }`.
 
 ### Tests
 

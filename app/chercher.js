@@ -1,4 +1,8 @@
-// Onglet Chercher : la recherche et la fiche d'un livre.
+// Onglet Chercher : la recherche et la fiche d'un livre. `carte` et
+// `ouvrirFiche` servent aussi à Ma liste ; les actions de la fiche sont posées
+// par liste.js à l'événement `fiche-ouverte`.
+import { api, texteEtat } from './etat.js';
+
 const formulaire = document.querySelector('[data-recherche]');
 const champ = formulaire.querySelector('input');
 const etat = document.querySelector('[data-etat]');
@@ -8,18 +12,11 @@ const $ = (nom) => fiche.querySelector(`[data-fiche-${nom}]`);
 
 let recherche = 0; // ignore les réponses d'une recherche dépassée
 
-async function lireJson(url) {
-  const res = await fetch(url, { headers: { accept: 'application/json' } });
-  if (res.status === 401) {
-    location.reload();
-    throw new Error('Connexion requise');
-  }
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res.json();
-}
+const lireJson = (url) => api(url);
 
-function carte(livre) {
+export function carte(livre) {
   const li = document.createElement('li');
+  li.dataset.livreId = livre.id;
   const bouton = document.createElement('button');
   bouton.type = 'button';
   bouton.className = 'resultat';
@@ -51,6 +48,11 @@ function carte(livre) {
     annee.textContent = livre.annee;
     texte.append(annee);
   }
+  const etatLivre = document.createElement('span');
+  etatLivre.className = 'resultat-etat';
+  etatLivre.dataset.etatLivre = '';
+  etatLivre.textContent = texteEtat(livre.etat);
+  texte.append(etatLivre);
   bouton.append(img, texte);
   bouton.addEventListener('click', () => ouvrirFiche(livre.id));
   li.append(bouton);
@@ -83,7 +85,7 @@ function paragraphes(texte) {
   });
 }
 
-async function ouvrirFiche(id) {
+export async function ouvrirFiche(id) {
   let livre;
   try {
     livre = await lireJson(`/api/livres/${id}`);
@@ -103,6 +105,8 @@ async function ouvrirFiche(id) {
     $('resume').replaceChildren(...paragraphes('Aucun catalogue ne donne de résumé pour ce livre.'));
     $('provenance').textContent = '';
   }
+  fiche.dataset.livreId = livre.id;
+  document.dispatchEvent(new CustomEvent('fiche-ouverte', { detail: livre }));
   fiche.showModal();
   fiche.scrollTop = 0;
   // Le bouton retour d'Android ferme la fiche au lieu de quitter l'app.
@@ -116,4 +120,9 @@ window.addEventListener('popstate', () => {
 fiche.addEventListener('cancel', (evenement) => {
   evenement.preventDefault();
   history.back();
+});
+
+// Un livre a changé d'état : les cartes qui le montrent suivent.
+document.addEventListener('etat-livre', ({ detail: { id, etat } }) => {
+  for (const marque of document.querySelectorAll(`[data-livre-id="${id}"] [data-etat-livre]`)) marque.textContent = texteEtat(etat);
 });
