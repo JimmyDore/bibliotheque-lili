@@ -1,0 +1,67 @@
+// Séries d'un compte : le tome suivant de chaque série qu'il lit.
+//
+// Une série est un nom normalisé et un auteur (cleSerie : « Une enquête du
+// commissaire Dupin » et « Commissaire Dupin » sont la même). Son tome suivant
+// est le plus petit tome connu des sources, ni lu, ni dans Ma liste, ni écarté
+// par « Pas pour moi », au-dessus du plus haut tome lu. Une série dont les deux
+// derniers tomes lus sont « Bof » ne propose plus rien, pas plus qu'une série
+// dont aucune source ne connaît les tomes.
+import { cleSerie } from './catalogue/texte.mjs';
+import { SQL_LIVRE_CONNU } from './livres.mjs';
+
+/**
+ * @returns {Map<number, { serie: string, tome: number }>} livre_id du tome suivant → sa série et son tome
+ */
+export function tomesSuivants(db, compteId) {
+  const livres = db
+    .prepare(
+      `SELECT livres.id, livres.serie, livres.tome, livres.auteur, ${SQL_LIVRE_CONNU} AS connu,
+              x.livre_id IS NOT NULL AS lu, x.avis,
+              EXISTS (SELECT 1 FROM envies e WHERE e.compte_id = ? AND e.livre_id = livres.id) AS enListe,
+              EXISTS (SELECT 1 FROM reactions r WHERE r.compte_id = ? AND r.livre_id = livres.id AND r.reaction = 'pas-pour-moi') AS ecarte
+       FROM livres LEFT JOIN lectures x ON x.livre_id = livres.id AND x.compte_id = ?
+       WHERE livres.serie IS NOT NULL AND livres.tome IS NOT NULL`,
+    )
+    .all(compteId, compteId, compteId);
+
+  const parSerie = new Map();
+  for (const l of livres) {
+    const cle = cleSerie(l.serie, l.auteur);
+    if (!cle) continue;
+    if (!parSerie.has(cle)) parSerie.set(cle, []);
+    parSerie.get(cle).push(l);
+  }
+
+  const suivants = new Map();
+  for (const tomes of parSerie.values()) {
+    const lus = tomes.filter((l) => l.lu).sort((a, b) => a.tome - b.tome);
+    if (!lus.length) continue;
+    // Deux « Bof » de suite : elle n'a plus envie de cette série.
+    if (lus.length >= 2 && lus.slice(-2).every((l) => l.avis === 'bof')) continue;
+    const plusHaut = lus.at(-1).tome;
+    const suivant = tomes
+      .filter((l) => !l.lu && l.connu && !l.enListe && !l.ecarte && l.tome > plusHaut)
+      .sort((a, b) => a.tome - b.tome || a.id - b.id)[0];
+    if (suivant) suivants.set(suivant.id, { serie: suivant.serie, tome: suivant.tome });
+  }
+  return suivants;
+}
+
+/**
+ * « de Hamish Macbeth », « des Enquêtes en Bretagne », « du Club… », « d'Agatha Raisin enquête ».
+ */
+export function deLaSerie(nom) {
+  const m = nom.match(/^(Les|Le|La|L['’])\s*(.*)$/i);
+  if (m) {
+    const article = m[1].toLowerCase();
+    if (article === 'les') return `des ${m[2]}`;
+    if (article === 'le') return `du ${m[2]}`;
+    if (article === 'la') return `de la ${m[2]}`;
+    return `de l’${m[2]}`;
+  }
+  // « Enquêtes en Bretagne », « Mystères sous les pissenlits » : un pluriel sans
+  // article, suivi d'un mot en minuscules (« Thomas Pitt » est un nom).
+  const [premier, second] = nom.split(/\s+/);
+  if (second && /[sx]$/.test(premier) && /^\p{Ll}/u.test(second)) return `des ${nom}`;
+  return /^[aeiouyàâéèêîôû]/i.test(nom) ? `d’${nom}` : `de ${nom}`;
+}

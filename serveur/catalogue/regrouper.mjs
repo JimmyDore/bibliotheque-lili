@@ -1,5 +1,5 @@
 // Regroupement des éditions en livres (une œuvre = un livre).
-import { cleLivre, cleAuteur, decouperTitre, titrePrincipal, nettoyerResume, noms } from './texte.mjs';
+import { cleLivre, cleAuteur, cleSerie, decouperTitre, titrePrincipal, nettoyerResume, noms } from './texte.mjs';
 import { HORS_LIVRE } from './bnf.mjs';
 
 export const PROVENANCES = { bnf: 'BnF', apple: 'Apple Books', google: 'Google Books' };
@@ -29,12 +29,7 @@ export function composerLivre(editions) {
   const reference = [...sources].sort(tri)[0] ?? fichiers[0];
   // Le titre d'un nom de fichier est déjà décodé (serveur/noms-de-fichiers.mjs).
   const decoupe = reference.source === 'fichier' ? { titre: reference.titre, serie: null } : decouperTitre(reference.titre);
-  // La série notée par la BnF d'abord, puis celle qu'un titre porte (« Hamish Macbeth 29 - … »),
-  // puis celle du nom de fichier.
-  const serie =
-    sources.find((e) => e.serie) ??
-    (decoupe.serie ? decoupe : sources.map((e) => decouperTitre(e.titre)).find((d) => d.serie)) ??
-    fichiers.find((e) => e.serie);
+  const serie = serieDuLivre(reference.auteur, decoupe, sources, fichiers);
   const annees = editions.map((e) => e.annee).filter((a) => a && a > 1400);
   const resumes = editions
     .map((e) => ({ texte: nettoyerResume(e.resume), source: e.source }))
@@ -58,6 +53,28 @@ export function composerLivre(editions) {
     couvertures: [...new Set(couvertures)],
     nbEditions: gardees.length,
   };
+}
+
+/**
+ * La série et le tome d'un livre. Le nom vient de la série notée par la BnF
+ * d'abord, puis de celle qu'un titre porte (« Hamish Macbeth 29 - … »), puis
+ * du nom de fichier. Le tome vient de la première mention de la même série
+ * (cleSerie) qui en donne un : la BnF range souvent un livre dans « Une
+ * enquête du commissaire Dupin » sans numéro, et le nom de fichier
+ * « Commissaire Dupin T11 » le donne.
+ */
+function serieDuLivre(auteur, decoupe, sources, fichiers) {
+  const mentions = [
+    ...sources.filter((e) => e.serie),
+    ...(decoupe.serie ? [decoupe] : []),
+    ...sources.map((e) => decouperTitre(e.titre)).filter((d) => d.serie),
+    ...fichiers.filter((e) => e.serie),
+  ];
+  const [premiere] = mentions;
+  if (!premiere) return null;
+  const cle = cleSerie(premiere.serie, auteur);
+  const avecTome = mentions.find((m) => m.tome && cleSerie(m.serie, auteur) === cle);
+  return { serie: premiere.serie, tome: premiere.tome ?? avecTome?.tome ?? null };
 }
 
 /**

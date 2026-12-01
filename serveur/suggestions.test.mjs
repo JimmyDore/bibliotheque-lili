@@ -292,9 +292,10 @@ test('la raison affichée correspond au critère dominant', async () => {
   const tires = (await lili.duJour()).suggestions;
   for (let i = 0; i < 6; i++) tires.push(...(await lili.encore()).suggestions);
   const parAuteur = (a) => tires.filter((s) => s.auteur === a);
-  // Un auteur aimé : son nom, et « Le nouveau » pour un livre paru depuis 18 mois (l'horloge est en décembre 2026).
+  // Un auteur aimé : son nom, et « Le nouveau » pour un livre paru depuis 18 mois (l'horloge est en décembre 2026),
+  // sauf pour le tome suivant d'une série qu'elle lit (series.test.mjs).
   assert.ok(parAuteur('M.C. Beaton').length > 0);
-  for (const s of parAuteur('M.C. Beaton')) {
+  for (const s of parAuteur('M.C. Beaton').filter((x) => x.critere !== 'tome-suivant')) {
     assert.equal(s.critere, 'auteur');
     assert.equal(s.raison, s.annee >= 2025 ? 'Le nouveau M.C. Beaton' : 'Encore un M.C. Beaton');
   }
@@ -312,6 +313,7 @@ test('la raison affichée correspond au critère dominant', async () => {
     nouveaute: /^Une nouveauté$/,
     chats: /^Avec un chat$/,
     popularite: /^Très apprécié des lecteurs$/,
+    'tome-suivant': /^Tome \d+ d/,
   };
   for (const s of tires.filter((x) => x.critere !== 'auteur')) assert.match(s.raison, textes[s.critere], `${s.critere} : ${s.raison}`);
 });

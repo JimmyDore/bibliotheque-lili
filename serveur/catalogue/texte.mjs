@@ -61,7 +61,11 @@ export function decouperTitre(brut = '') {
   for (const f of FORMES_SERIE) {
     const m = titre.match(f.re);
     if (m) {
-      const serie = m[f.serie].replace(/^(?:un|une)\s+/i, '').trim();
+      // « Les Enquêtes de Lady Rose - tome 1 - … » : le mot « tome » n'est pas la série.
+      const serie = m[f.serie]
+        .replace(/^(?:un|une)\s+/i, '')
+        .replace(/[\s,]*[-–—]?\s*(?:tome|t\.|livre|vol\.?|volume|n°)$/i, '')
+        .trim();
       return { titre: m[f.titre].trim(), serie, tome: Number(m[f.tome]) };
     }
   }
@@ -84,6 +88,25 @@ export function noms(mention = '') {
 /** Clé d'auteur : les mots du nom, triés (« Bussi Michel » = « Michel Bussi »). */
 export function cleAuteur(nom) {
   return jetons(nom).sort().join(' ');
+}
+
+// Mots qui habillent un nom de série sans le désigner : les sources et les noms
+// de fichiers disent « Une enquête du commissaire Dupin » et « Commissaire Dupin »,
+// « Agatha Raisin enquête » et « Agatha Raisin », « Un thriller FBI Remi Laurent »
+// et « FBI Remi Laurent », « La série de thrillers Warriors » et « Warriors ».
+const HABILLAGE_SERIE = new Set([
+  'enquete', 'enquetes', 'thriller', 'thrillers', 'serie', 'series', 'saga', 'tome', 'tomes', 't',
+  'livre', 'livres', 'vol', 'volume', 'roman', 'romans', 'polar', 'polars', 'nouvelle', 'nouvelles',
+]);
+
+/**
+ * Clé d'une série : son nom sans articles ni habillage (« enquête », « thriller »…),
+ * et la clé de son auteur. Deux noms d'une même série chez un même auteur
+ * donnent la même clé ; null sans nom.
+ */
+export function cleSerie(nom, auteur) {
+  const mots = normaliser(nom ?? '').split(' ').filter((m) => m && !VIDES.has(m) && !HABILLAGE_SERIE.has(m));
+  return mots.length ? `${mots.join(' ')}|${cleAuteur(auteur ?? '')}` : null;
 }
 
 /** Clé d'un livre : titre principal normalisé + auteur principal. */
