@@ -1,0 +1,110 @@
+# Déploiement de la bibliothèque de Lili
+
+Production : https://library.jimmydore.fr, sur le VPS Hetzner `77.42.23.215`
+(alias SSH `hetzner`), à côté des autres stacks Docker.
+
+## Comment ça marche
+
+Chaque push sur `main` lance `.github/workflows/deploy.yml` :
+
+1. **test** : `npm ci` puis `npm test` sur Node 24. Le test de la carte cadeau
+   se saute tout seul sans Chrome ou Poppler.
+2. **deploy** (si les tests passent) :
+   - vérifie que `SESSION_SECRET` est présent. `GOOGLE_BOOKS_KEY` et
+     `ANTHROPIC_API_KEY` sont facultatives : sans elles, l'app se passe de
+     Google Books ou de Haiku, et la CI le signale par un avertissement ;
+   - refuse une valeur avec un antislash ou un retour à la ligne ;
+   - se connecte en SSH à `root@77.42.23.215` avec la clé `DEPLOY_SSH_KEY` ;
+   - envoie le code par `rsync --delete` dans `/root/library`. Le serveur ne
+     clone pas le repo, et `.git`, `.scratch` et `donnees` ne partent jamais ;
+   - écrit `/root/library/.env` (mode 600) en l'envoyant par stdin SSH ;
+   - crée `/root/library-data` (uid 1000, mode 700) ;
+   - `docker compose up -d --build --remove-orphans` puis `docker image prune -f` ;
+   - attend que le conteneur soit sain, vu depuis le serveur ;
+   - si les secrets R2 sont là, écrit `/root/.library-backup.env` et installe
+     `/etc/cron.d/library-backup` ; sinon, supprime les deux.
+3. **health** : attend que `https://library.jimmydore.fr/health` réponde 200
+   en GET et en HEAD, puis vérifie que `/` et `/api/suggestions` sans cookie
+   répondent 401 et que `X-Robots-Tag: noindex, nofollow` est bien là.
+
+Le conteneur `library-web` écoute sur le port 8787 sans le publier. Il rejoint
+le réseau Docker externe `ravetycoon_default`, où le Caddy partagé (repo
+RaveTycoon, `deploy/Caddyfile`) le trouve par son nom. La collecte nocturne de
+la réserve tourne dans le conteneur, à 03:30 heure de Paris (`COLLECTE_HEURE`).
+
+Pour redéployer sans nouveau commit : `gh workflow run deploy.yml -R JimmyDore/bibliotheque-lili`.
+
+## Comptes
+
+```sh
+ssh hetzner docker exec library-web npm run compte -- liste
+ssh hetzner docker exec library-web npm run compte -- creer <Prénom>
+ssh hetzner docker exec library-web npm run compte -- regenerer <id>   # carte perdue
+```
+
+`creer` et `regenerer` affichent l'URL de connexion `/c/<code>`, une seule
+fois : la base ne garde que le sha256 du code. Régénérer coupe l'ancien code et
+tous les cookies déjà déposés ; les lectures restent.
+
+L'import des lectures se lance depuis le Mac, contre la production :
+`npm run import -- ~/Documents/bibliotheque-lili-donnees/fichiers.txt`.
+
+## Secrets GitHub Actions
+
+| Secret | Rôle |
+|---|---|
+| `DEPLOY_SSH_KEY` | clé privée SSH dédiée (`~/.ssh/deploy_library`, commentaire `github-actions-library`) ; sa clé publique est dans `/root/.ssh/authorized_keys` sur le serveur |
+| `DEPLOY_KNOWN_HOSTS` | sortie de `ssh-keyscan 77.42.23.215` |
+| `SESSION_SECRET` | clé de signature des cookies. La changer déconnecte tous les téléphones |
+| `GOOGLE_BOOKS_KEY` | clé Google Books (restreinte à Books API), copie de `~/Documents/bibliotheque-lili-donnees/.env` |
+| `ANTHROPIC_API_KEY` | clé de l'API Claude pour Haiku (classement, résumés) |
+| `R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | sauvegardes Cloudflare R2 (copiés depuis le serveur) |
+| `SLACK_WEBHOOK_URL` | alerte Slack en cas d'échec de sauvegarde |
+
+Pour changer une clé sans qu'elle s'affiche : `gh secret set NOM -R JimmyDore/bibliotheque-lili`,
+puis redéployer.
+
+`SESSION_SECRET` est aussi dans le trousseau macOS :
+
+```sh
+security find-generic-password -s library-session-secret -w
+```
+
+## Sauvegardes
+
+Chaque nuit à 06:00 UTC (le serveur est en UTC), après la collecte nocturne,
+`/etc/cron.d/library-backup` lance `deploy/backup.sh` via `hub-run` (tâche
+`library-backup` du Hub) :
+
+1. snapshot cohérent de la base dans le conteneur
+   (`node serveur/sauvegarde.mjs /data/snapshot.db`, par `VACUUM INTO`). Les
+   couvertures sont dans la base : un seul fichier suffit ;
+2. copie vers `r2:hetzner-backups/library/<YYYYMMDD_HHMMSS>/bibliotheque.db`
+   par un conteneur `rclone/rclone:1` jetable ;
+3. purge des sauvegardes de plus de 365 jours.
+
+Logs : `/var/log/library-backup.log`. Slack seulement en cas d'échec.
+Lancer à la main : `ssh hetzner /root/library/deploy/backup.sh`.
+
+### Restaurer
+
+```sh
+ssh hetzner
+docker run --rm --env-file /root/.library-backup.env rclone/rclone:1 lsf r2:hetzner-backups/library/
+docker run --rm --env-file /root/.library-backup.env -v /root:/out rclone/rclone:1 \
+  copyto r2:hetzner-backups/library/<YYYYMMDD_HHMMSS>/bibliotheque.db /out/library-restore.db
+cd /root/library && docker compose stop
+rm -f /root/library-data/bibliotheque.db-wal /root/library-data/bibliotheque.db-shm
+install -o 1000 -g 1000 -m 600 /root/library-restore.db /root/library-data/bibliotheque.db
+docker compose start
+```
+
+## Ce qui vit hors de ce dépôt
+
+- `/root/library/.env` : écrit par la CI à chaque déploiement.
+- `/root/library-data/bibliotheque.db` : la base SQLite (comptes, catalogue,
+  couvertures, lectures). Jamais dans Git.
+- `/root/.library-backup.env`, `/etc/cron.d/library-backup` : écrits par la CI.
+- La route Caddy, dans le repo RaveTycoon.
+- Le suivi du site et de la sauvegarde, dans le Hub (`ai-automated-tasks`).
+- La liste des livres de Lili et la clé Google : `~/Documents/bibliotheque-lili-donnees/`, sur le Mac.

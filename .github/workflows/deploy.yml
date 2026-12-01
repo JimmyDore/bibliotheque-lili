@@ -1,0 +1,196 @@
+# Déploiement sur Hetzner (modèle renfo-du-jour, template new-project-hetzner).
+# Le serveur ne clone pas : la CI lui envoie le code par rsync, comme pour
+# renfo-du-jour, sans .git ni .scratch.
+# Les secrets passent par `env:` et par des fichiers envoyés sur stdin SSH,
+# jamais sur une ligne de commande distante (gotchas #9).
+name: Deploy to Hetzner
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-library
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  DEPLOY_HOST: 77.42.23.215
+  APP_URL: https://library.jimmydore.fr
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Tests
+        run: npm test
+
+  deploy:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check secrets
+        env:
+          SESSION_SECRET: ${{ secrets.SESSION_SECRET }}
+          GOOGLE_BOOKS_KEY: ${{ secrets.GOOGLE_BOOKS_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          if [ -z "$SESSION_SECRET" ]; then
+            echo "::error title=SESSION_SECRET manquant::Le secret SESSION_SECRET est vide ou absent (Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
+          # Facultatives : sans elles, l'app se passe de Google Books ou de Haiku.
+          for name in GOOGLE_BOOKS_KEY ANTHROPIC_API_KEY; do
+            [ -n "${!name:-}" ] || echo "::warning title=$name absent::L'app tournera sans $name."
+          done
+          for name in SESSION_SECRET GOOGLE_BOOKS_KEY ANTHROPIC_API_KEY; do
+            value="${!name:-}"
+            # Écrit entre apostrophes dans .env (format env_file de Compose) :
+            # antislash et retour à la ligne ne survivent pas à ce format.
+            case "$value" in
+              *\\* | *$'\n'* | *$'\r'*)
+                echo "::error title=$name invalide::$name ne doit contenir ni antislash ni retour à la ligne."
+                exit 1
+                ;;
+            esac
+          done
+
+      - name: Configure SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
+
+      # Repo privé : pas de clone sur le serveur. --delete retire les fichiers
+      # supprimés du repo ; .env (écrit ci-dessous) est protégé. Les données
+      # vivent hors de ce dossier, dans /root/library-data.
+      - name: Send code to server
+        run: |
+          ssh -i ~/.ssh/id_ed25519 "root@$DEPLOY_HOST" 'install -d -m 755 /root/library'
+          rsync -az --delete \
+            --exclude '/.git/' --exclude '/.scratch/' --exclude '/donnees/' --exclude '/node_modules/' --exclude '/.env' \
+            -e "ssh -i $HOME/.ssh/id_ed25519" \
+            ./ "root@$DEPLOY_HOST:/root/library/"
+
+      - name: Write app .env
+        env:
+          SESSION_SECRET: ${{ secrets.SESSION_SECRET }}
+          GOOGLE_BOOKS_KEY: ${{ secrets.GOOGLE_BOOKS_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          umask 077
+          f="$RUNNER_TEMP/library.env"
+          trap 'rm -f "$f"' EXIT
+          q="'"
+          bq="\\'"
+          : > "$f"
+          for name in SESSION_SECRET GOOGLE_BOOKS_KEY ANTHROPIC_API_KEY; do
+            value="${!name}"
+            [ -n "$value" ] || continue
+            printf "%s='%s'\n" "$name" "${value//"$q"/"$bq"}" >> "$f"
+          done
+          ssh -i ~/.ssh/id_ed25519 "root@$DEPLOY_HOST" \
+            'umask 077 && cat > /root/library/.env && chmod 600 /root/library/.env' < "$f"
+
+      - name: Deploy on server
+        run: |
+          ssh -i ~/.ssh/id_ed25519 "root@$DEPLOY_HOST" 'bash -s' <<'EOF'
+          set -euo pipefail
+          # Le conteneur tourne en uid 1000 (utilisateur node).
+          install -d -o 1000 -g 1000 -m 700 /root/library-data
+          cd /root/library
+          docker compose up -d --build --remove-orphans
+          docker image prune -f
+          EOF
+
+      - name: Health check (containers)
+        run: |
+          ssh -i ~/.ssh/id_ed25519 "root@$DEPLOY_HOST" 'bash -s' <<'EOF'
+          set -uo pipefail
+          for i in $(seq 1 30); do
+            s=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' library-web 2>/dev/null || echo missing)
+            if [ "$s" = healthy ]; then echo "Container healthy on attempt $i"; exit 0; fi
+            echo "Attempt $i: library-web is $s"
+            sleep 5
+          done
+          docker compose -f /root/library/docker-compose.yml logs --tail 80
+          exit 1
+          EOF
+
+      - name: Configure backups
+        env:
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        run: |
+          if [ -n "$R2_ENDPOINT" ] && [ -n "$R2_ACCESS_KEY_ID" ] && [ -n "$R2_SECRET_ACCESS_KEY" ]; then
+            if [ -z "$SLACK_WEBHOOK_URL" ]; then
+              echo "::warning::SLACK_WEBHOOK_URL absent : les échecs de sauvegarde ne seront pas notifiés."
+            fi
+            umask 077
+            f="$RUNNER_TEMP/library-backup.env"
+            trap 'rm -f "$f"' EXIT
+            {
+              echo 'RCLONE_CONFIG_R2_TYPE=s3'
+              echo 'RCLONE_CONFIG_R2_PROVIDER=Cloudflare'
+              echo 'RCLONE_CONFIG_R2_REGION=auto'
+              printf 'RCLONE_CONFIG_R2_ENDPOINT=%s\n' "$R2_ENDPOINT"
+              printf 'RCLONE_CONFIG_R2_ACCESS_KEY_ID=%s\n' "$R2_ACCESS_KEY_ID"
+              printf 'RCLONE_CONFIG_R2_SECRET_ACCESS_KEY=%s\n' "$R2_SECRET_ACCESS_KEY"
+              echo 'RCLONE_CONFIG_R2_NO_CHECK_BUCKET=true'
+              printf 'SLACK_WEBHOOK_URL=%s\n' "$SLACK_WEBHOOK_URL"
+            } > "$f"
+            ssh -i ~/.ssh/id_ed25519 "root@$DEPLOY_HOST" \
+              'umask 077 && cat > /root/.library-backup.env && chmod 600 /root/.library-backup.env' < "$f"
+            ssh -i ~/.ssh/id_ed25519 "root@$DEPLOY_HOST" \
+              'test -x /root/library/deploy/backup.sh && install -o root -g root -m 644 /root/library/deploy/cron/library-backup /etc/cron.d/library-backup'
+            echo "Backups enabled: /etc/cron.d/library-backup -> r2:hetzner-backups/library"
+          else
+            ssh -i ~/.ssh/id_ed25519 "root@$DEPLOY_HOST" \
+              'rm -f /etc/cron.d/library-backup /root/.library-backup.env'
+            echo "R2 secrets absent, backups disabled"
+          fi
+
+  # Seconde sonde, l'URL publique : prouve la chaîne DNS -> Caddy -> app.
+  health:
+    runs-on: ubuntu-latest
+    needs: deploy
+    steps:
+      - name: Health check (public, HTTPS)
+        run: |
+          for i in $(seq 1 30); do
+            code=$(curl -fsS -o /dev/null -w '%{http_code}' "$APP_URL/health" || true)
+            head=$(curl -fsS -o /dev/null -I -w '%{http_code}' "$APP_URL/health" || true)
+            if [ "$code" = "200" ] && [ "$head" = "200" ]; then
+              echo "Health check passed on attempt $i (GET and HEAD)"
+              # L'app et l'API restent fermées sans cookie, et non indexables.
+              status=$(curl -sS -o /dev/null -w '%{http_code}' -H 'Accept: text/html' "$APP_URL/")
+              api=$(curl -sS -o /dev/null -w '%{http_code}' "$APP_URL/api/suggestions")
+              robots=$(curl -sS -D - -o /dev/null "$APP_URL/" | tr -d '\r' | grep -i '^x-robots-tag: noindex, nofollow' || true)
+              echo "Sans cookie: / $status, /api $api ; $robots"
+              [ "$status" = 401 ] && [ "$api" = 401 ] && [ -n "$robots" ] || { echo "Protection ou noindex manquant"; exit 1; }
+              exit 0
+            fi
+            echo "Attempt $i: GET='$code' HEAD='$head', retrying in 5s..."
+            sleep 5
+          done
+          echo "Health check failed after 30 attempts"
+          exit 1

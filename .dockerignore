@@ -1,0 +1,20 @@
+# Worktrees d'agents (gotchas #18), secrets, données et tout ce qui n'est pas servi.
+node_modules
+.git
+.github
+.claude
+.scratch
+CLAUDE.md
+docs
+outils
+*.log
+.DS_Store
+.env
+.env.*
+donnees/
+*.db
+*.db-wal
+*.db-shm
+deploy/
+**/*.test.mjs
+serveur/enregistrements

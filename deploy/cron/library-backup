@@ -1,0 +1,7 @@
+# Sauvegarde nocturne de la bibliothèque de Lili vers Cloudflare R2 (installé par la CI).
+# 06:00 UTC, après la collecte nocturne (03:30 à Paris) et décalé des autres sauvegardes du serveur.
+# hub-run (installé par le déploiement du hub) signale chaque run à la tâche
+# library-backup de hub.jimmydore.fr, qui alerte sur Slack en cas d'échec.
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+0 6 * * * root /usr/local/bin/hub-run library-backup -- /root/library/deploy/backup.sh >> /var/log/library-backup.log 2>&1

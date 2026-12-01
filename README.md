@@ -35,11 +35,16 @@ L'import demande le code du compte (ou l'URL `/c/<code>`) sans l'afficher, ou le
 
 Variables : `SESSION_SECRET` (obligatoire), `DATA_DIR` (défaut `./donnees`, ignoré par Git), `APP_URL` (base des liens affichés par `compte`), `GOOGLE_BOOKS_KEY` (facultative : sans elle, la recherche se passe de Google Books), `ANTHROPIC_API_KEY` (facultative : sans elle, les livres gardent le classement de secours et le résumé d'origine), `COLLECTE_HEURE` (heure de Paris de la collecte nocturne, défaut `03:30`), `PORT`, `HOST`, `COOKIE_SECURE=false` en local seulement.
 
+## Production
+
+https://library.jimmydore.fr, déployée à chaque push sur `main` (tests puis Docker sur le serveur Hetzner), base sauvegardée chaque nuit sur R2. Tout est décrit dans [`deploy/README.md`](deploy/README.md).
+
 ## Organisation
 
 ```
 serveur/   Node + Hono + node:sqlite
   index.mjs      point d'entrée du serveur
+  sauvegarde.mjs snapshot cohérent de la base (VACUUM INTO), lancé par deploy/backup.sh
   config.mjs     seul lecteur de process.env : lireConfig() pour les points d'entrée (index, compte, collecte-commande), URL_PRODUCTION
   paris.mjs      heure et jour de Paris (aParis, jourDe), pour le tirage, le tri et la collecte nocturne
   app.mjs        creerApp(options) : fabrique l'app, sans entrée-sortie à l'import

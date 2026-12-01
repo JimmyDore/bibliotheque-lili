@@ -16,3 +16,6 @@ node_modules/
 
 # Agents
 .claude/
+
+# Notes de travail (spec, tickets, prototypes) : jamais dans le repo public
+.scratch/
