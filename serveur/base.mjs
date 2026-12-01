@@ -14,6 +14,59 @@ CREATE TABLE IF NOT EXISTS comptes (
   version   INTEGER NOT NULL DEFAULT 1,
   cree_le   TEXT    NOT NULL
 );
+
+-- Catalogue partagé entre les comptes. Un livre est une œuvre ; sa fiche est
+-- recomposée à partir de toutes ses éditions (voir serveur/livres.mjs).
+CREATE TABLE IF NOT EXISTS livres (
+  id            INTEGER PRIMARY KEY,
+  cle           TEXT    NOT NULL UNIQUE,  -- titre normalisé | auteur normalisé
+  titre         TEXT    NOT NULL,
+  auteur        TEXT    NOT NULL DEFAULT '',
+  auteur_bnf    TEXT,                     -- identifiant BnF de l'auteur (700 $3)
+  serie         TEXT,
+  tome          INTEGER,
+  annee         INTEGER,                  -- première parution connue
+  resume        TEXT,                     -- résumé d'origine nettoyé
+  resume_source TEXT,                     -- bnf | apple | google
+  cree_le       TEXT    NOT NULL,
+  maj_le        TEXT    NOT NULL
+);
+
+-- Une édition : une notice BnF, un livre Apple Books ou un volume Google Books.
+-- « ecartee » dit pourquoi elle n'est pas proposée (audio, gros caractères,
+-- club, scolaire, bd, jeunesse) ; elle sert quand même au résumé.
+CREATE TABLE IF NOT EXISTS editions (
+  id          INTEGER PRIMARY KEY,
+  livre_id    INTEGER NOT NULL REFERENCES livres(id) ON DELETE CASCADE,
+  source      TEXT    NOT NULL,           -- bnf | apple | google
+  ref         TEXT    NOT NULL,           -- ARK, trackId ou id du volume
+  titre       TEXT    NOT NULL,
+  auteur      TEXT    NOT NULL DEFAULT '',
+  auteurs     TEXT,                       -- mention complète (auteur & traducteurs)
+  auteur_bnf  TEXT,
+  isbn        TEXT,
+  editeur     TEXT,
+  collection  TEXT,
+  annee       INTEGER,
+  langue      TEXT,
+  resume      TEXT,                       -- tel que reçu
+  couverture  TEXT,                       -- adresse de l'image à la source
+  ecartee     TEXT,
+  infos       TEXT,                       -- JSON : genres, note, nombre de notes…
+  vue_le      TEXT    NOT NULL,
+  UNIQUE (source, ref)
+);
+CREATE INDEX IF NOT EXISTS editions_livre ON editions(livre_id);
+
+-- Couvertures téléchargées une fois. Sans image trouvée, une ligne sans octets
+-- évite de redemander aux sources ; la couverture est alors dessinée.
+CREATE TABLE IF NOT EXISTS couvertures (
+  livre_id    INTEGER PRIMARY KEY REFERENCES livres(id) ON DELETE CASCADE,
+  type        TEXT,
+  octets      BLOB,
+  source      TEXT,
+  cree_le     TEXT    NOT NULL
+);
 `;
 
 /** @param {string} chemin fichier de la base, ou ':memory:' pour les tests */

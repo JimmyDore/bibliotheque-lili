@@ -18,7 +18,7 @@ npm run compte -- regenerer <id>           # nouveau code, l'ancien et ses cooki
 SESSION_SECRET=dev COOKIE_SECURE=false npm start   # http://localhost:8787
 ```
 
-Variables : `SESSION_SECRET` (obligatoire), `DATA_DIR` (défaut `./donnees`, ignoré par Git), `APP_URL` (base des liens affichés par `compte`), `PORT`, `HOST`, `COOKIE_SECURE=false` en local seulement.
+Variables : `SESSION_SECRET` (obligatoire), `DATA_DIR` (défaut `./donnees`, ignoré par Git), `APP_URL` (base des liens affichés par `compte`), `GOOGLE_BOOKS_KEY` (facultative : sans elle, la recherche se passe de Google Books), `PORT`, `HOST`, `COOKIE_SECURE=false` en local seulement.
 
 ## Organisation
 
@@ -31,22 +31,42 @@ serveur/   Node + Hono + node:sqlite
   session.mjs    cookie signé (compte + version)
   limiteur.mjs   limite des échecs de connexion par IP
   compte.mjs     la commande `npm run compte`
+  catalogue/     le seul module qui parle aux sources (BnF SRU, Apple Books, Google Books)
+  livres.mjs     catalogue partagé en base : livres, éditions, couvertures
+  routes-livres.mjs  /api/chercher et /api/livres/:id(/couverture)
+  couverture-dessinee.mjs  couverture SVG d'un livre sans image
+  enregistrements/  vraies réponses des sources, rejouées par les tests
   banc.mjs       banc de test partagé (serveur en mémoire)
   *.test.mjs     tests, à côté du code
 app/       front en HTML, CSS et JS, sans build, servi tel quel
   theme.css      couleurs et polices, public
   style.css      l'app connectée
   polices/       Nunito et Fraunces (licence OFL), hébergées ici
-outils/    (à venir) commandes locales jamais déployées : carte cadeau, import…
+outils/    commandes locales jamais déployées : enregistrement des sources ; à venir : carte cadeau, import…
 ```
 
 ### Ajouter des routes
 
 `creerApp` reçoit ses dépendances par options : `db`, `secretSession`, `maintenant` (horloge), `fetch`, `cookieSecure`, `dossierApp`, plus toute autre clé (client Anthropic, configuration…) rangée dans `deps`. Un module de routes exporte `routesX(deps)`, rend un `new Hono()`, et se monte dans `app.mjs` par `app.route('/api/x', routesX(deps))`. Sous `/api/*`, le compte connecté est dans `c.get('compte')`, et sans cookie valide la réponse est un 401.
 
+### Catalogue (sources externes)
+
+`creerCatalogue({ fetch, maintenant, attendre, cleGoogle })` dans `serveur/catalogue/index.mjs`. L'app en crée un seul (`deps.catalogue`) : ses files d'attente espacent les appels (BnF 500 ms, Apple 20 par minute, Google 200 ms), avec un User-Agent générique.
+
+- `chercher(q)` : recherche libre (titre, auteur, série ou un peu de tout) ; Google Books seulement avec la clé et si BnF + Apple donnent moins de 8 livres.
+- `chercherLivre({ titre, auteur })` : un livre précis ; un résultat n'est gardé que si le titre **et** l'auteur correspondent (pour l'import).
+- `catalogueAuteur(auteur)` : tout ce que la BnF, Apple (et Google) connaissent d'un auteur, sans les homonymes approximatifs (pour la collecte et les séries).
+- `telechargerCouverture(urls)` : la première vraie image, ou `null`.
+
+Chacune rend `{ livres: [{ cle, editions, livre }], erreurs: ['apple', …] }`. `livre` est la fiche composée par `composerLivre(editions)` (titre, auteur, série, tome, année de première parution, résumé nettoyé et sa source, couvertures candidates). Les éditions écartées (audio, gros caractères, club, scolaire, BD, jeunesse) restent dans leur groupe pour le résumé ; disques, revues et autres langues sont retirés. `rangerLivres(db, livres, maintenant)` (serveur/livres.mjs) les range dans le catalogue partagé.
+
+Côté HTTP : `GET /api/chercher?q=…`, `?titre=…&auteur=…`, `?auteur=…` ; `GET /api/livres/:id` ; `GET /api/livres/:id/couverture` (téléchargée une fois et gardée en base, sinon dessinée).
+
 ### Tests
 
-Un seul seam : l'API HTTP, sur le serveur démarré en mémoire (`app.request`, aucun port ouvert). `banc()` dans `serveur/banc.mjs` fournit une base `:memory:` neuve, une horloge réglable (`regler`, `avancer`), un `fetch` injecté qui refuse par défaut tout appel réseau, et des aides `requete`, `creerCompte`, `connecter`, `compteConnecte`. Passer `banc({ fetch: monFaux, app: { autreDependance } })` pour rejouer des réponses enregistrées.
+Un seul seam : l'API HTTP, sur le serveur démarré en mémoire (`app.request`, aucun port ouvert). `banc()` dans `serveur/banc.mjs` fournit une base `:memory:` neuve, une horloge réglable (`regler`, `avancer`), un `fetch` injecté qui refuse par défaut tout appel réseau, et des aides `requete`, `creerCompte`, `connecter`, `compteConnecte`. Passer `banc({ fetch: monFaux, app: { autreDependance } })` pour rejouer des réponses enregistrées. Les pauses entre appels aux sources avancent l'horloge du banc au lieu d'attendre.
+
+Les réponses des sources sont rejouées avec `rejouer('michel-bussi', 'hood', …)` (serveur/enregistrements/rejouer.mjs) : un `fetch` qui sert les fichiers nommés, note ses `appels` et ses `manquants`, et échoue comme une source en panne sur une adresse inconnue. Ajouter un scénario dans `outils/enregistrer-sources.mjs`, puis `GOOGLE_BOOKS_KEY=… node outils/enregistrer-sources.mjs <scénario>` : la clé est retirée des adresses, les réponses sont allégées. Seulement des requêtes publiques de catalogue, jamais la liste de Lili.
 
 ## Confidentialité
 

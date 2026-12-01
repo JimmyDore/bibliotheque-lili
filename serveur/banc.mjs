@@ -24,7 +24,11 @@ export function banc({ le = '2026-12-12T09:00:00Z', fetch, app: autres = {} } = 
       appelsFetch.push(String(url));
       throw new Error(`Appel réseau inattendu dans un test : ${url}`);
     });
-  const app = creerApp({ db, secretSession: SECRET_TEST, maintenant, fetch: fauxFetch, ...autres });
+  // Les pauses entre appels aux sources avancent l'horloge au lieu d'attendre.
+  const attendre = async (ms) => {
+    horloge.t += ms;
+  };
+  const app = creerApp({ db, secretSession: SECRET_TEST, maintenant, fetch: fauxFetch, attendre, ...autres });
 
   let ipSuivante = 0;
   /** Requête HTTP ; chaque appel prend une IP neuve, sauf si `ip` est donnée. */

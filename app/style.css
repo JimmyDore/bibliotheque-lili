@@ -92,3 +92,174 @@ main {
   outline: 3px solid var(--terracotta);
   outline-offset: -3px;
 }
+
+/* Chercher */
+.recherche label {
+  display: block;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+.recherche-ligne {
+  display: flex;
+  gap: 8px;
+}
+
+.recherche input {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--cible);
+  padding: 0 14px;
+  font: inherit;
+  color: var(--encre);
+  background: #fffdf8;
+  border: 2px solid #d9c3a0;
+  border-radius: 12px;
+}
+
+.recherche input:focus-visible,
+.recherche button:focus-visible,
+.resultat:focus-visible,
+.retour:focus-visible {
+  outline: 3px solid var(--terracotta);
+  outline-offset: 2px;
+}
+
+.recherche button,
+.retour {
+  min-height: var(--cible);
+  padding: 0 18px;
+  font: inherit;
+  font-weight: 700;
+  color: #fffdf8;
+  background: var(--terracotta);
+  border: 0;
+  border-radius: 12px;
+}
+
+.etat {
+  color: var(--encre-douce);
+  min-height: 1.5em;
+  margin: 16px 0 8px;
+}
+
+.resultats {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.resultat {
+  width: 100%;
+  min-height: var(--cible);
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  padding: 10px;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: #fffdf8;
+  border: 2px solid #eadbc0;
+  border-radius: 14px;
+}
+
+.couverture {
+  display: block;
+  object-fit: cover;
+  background: var(--papier-fonce);
+  border-radius: 6px;
+  box-shadow: 0 2px 6px rgb(59 42 32 / 0.18);
+}
+
+.resultat .couverture {
+  flex: none;
+  width: 72px;
+  height: 108px;
+}
+
+.resultat-texte {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.resultat-titre {
+  font-family: var(--police-titre);
+  font-weight: 600;
+  font-size: 21px;
+  line-height: 1.25;
+}
+
+.resultat-auteur {
+  font-weight: 700;
+}
+
+.resultat-serie,
+.resultat-annee {
+  color: var(--encre-douce);
+  font-size: 18px;
+}
+
+/* Fiche d'un livre */
+.fiche {
+  width: 100%;
+  max-width: 40rem;
+  height: 100%;
+  max-height: none;
+  margin: 0 auto;
+  padding: 16px 20px calc(32px + env(safe-area-inset-bottom));
+  padding-top: calc(16px + env(safe-area-inset-top));
+  border: 0;
+  background: var(--papier);
+  color: var(--encre);
+  overflow-y: auto;
+}
+
+.fiche::backdrop {
+  background: var(--papier);
+}
+
+.fiche-tete {
+  display: flex;
+  gap: 18px;
+  align-items: flex-start;
+  margin: 20px 0;
+}
+
+.fiche-tete .couverture {
+  flex: none;
+  width: 132px;
+  height: 198px;
+}
+
+.fiche h2 {
+  font-size: 26px;
+  margin-bottom: 6px;
+}
+
+.fiche-tete p {
+  margin: 0 0 4px;
+}
+
+.fiche-auteur {
+  font-weight: 700;
+}
+
+.fiche-serie,
+.fiche-annee,
+.provenance {
+  color: var(--encre-douce);
+}
+
+.fiche-resume p {
+  margin: 0 0 12px;
+}
+
+.provenance {
+  font-size: 17px;
+  font-style: italic;
+}

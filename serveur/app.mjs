@@ -15,6 +15,8 @@ import { fileURLToPath } from 'node:url';
 import { compteParCode, compteParId } from './comptes.mjs';
 import { creerJeton, lireJeton } from './session.mjs';
 import { creerLimiteurEchecs } from './limiteur.mjs';
+import { creerCatalogue } from './catalogue/index.mjs';
+import { routesChercher, routesLivres } from './routes-livres.mjs';
 
 export const DOSSIER_APP = fileURLToPath(new URL('../app/', import.meta.url));
 const NOM_COOKIE = 'lili';
@@ -54,6 +56,9 @@ const TYPES = {
  * @param {typeof fetch} [options.fetch] pour tout appel sortant (sources, Anthropic)
  * @param {boolean} [options.cookieSecure] false seulement en local sans HTTPS
  * @param {string} [options.dossierApp] dossier des fichiers servis
+ * @param {(ms: number) => Promise<void>} [options.attendre] pause entre deux appels aux sources
+ * @param {string} [options.cleGoogle] clé Google Books ; sans elle, Google n'est pas appelé
+ * @param {object} [options.catalogue] module catalogue déjà construit (sinon créé ici)
  * @param {object} [options.autres] toute autre option (client Anthropic, config…)
  *   est transmise telle quelle aux modules de routes dans `deps`
  */
@@ -64,13 +69,22 @@ export function creerApp({
   fetch = globalThis.fetch,
   cookieSecure = true,
   dossierApp = DOSSIER_APP,
+  attendre,
+  cleGoogle = null,
+  catalogue,
   ...autres
 }) {
   if (!db) throw new Error('db est obligatoire');
   if (!secretSession) throw new Error('SESSION_SECRET est obligatoire');
   // Dépendances transmises aux modules de routes (voir l'en-tête du fichier).
-  // eslint-disable-next-line no-unused-vars
-  const deps = { db, maintenant, fetch, ...autres };
+  // Le catalogue est unique pour l'app : ses files d'attente espacent les appels.
+  const deps = {
+    db,
+    maintenant,
+    fetch,
+    catalogue: catalogue ?? creerCatalogue({ fetch, maintenant, attendre, cleGoogle }),
+    ...autres,
+  };
   const app = new Hono();
   const echecsConnexion = creerLimiteurEchecs({
     max: MAX_ECHECS_CONNEXION,
@@ -132,6 +146,8 @@ export function creerApp({
     return c.json({ id, prenom });
   });
 
+  app.route('/api/chercher', routesChercher(deps));
+  app.route('/api/livres', routesLivres(deps));
   // Les routes des tickets suivants se montent ici : app.route('/api/x', routesX(deps)).
 
   app.all('/api/*', (c) => c.json({ erreur: 'Introuvable' }, 404));

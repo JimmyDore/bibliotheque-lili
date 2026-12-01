@@ -1,0 +1,186 @@
+// Normalisation des titres et des noms, clés de regroupement, correspondance
+// d'un résultat avec ce que Lili a tapé, nettoyage des résumés d'origine.
+
+const LETTRES = { ø: 'o', Ø: 'o', œ: 'oe', Œ: 'oe', æ: 'ae', Æ: 'ae', ß: 'ss', ł: 'l', Ł: 'l', đ: 'd', Đ: 'd' };
+
+// Mots qui ne disent rien d'un titre ou d'un nom.
+const VIDES = new Set([
+  'l', 'le', 'la', 'les', 'un', 'une', 'des', 'de', 'du', 'd', 'et', 'a', 'au', 'aux', 'en', 'ou',
+  'the', 'of', 'and',
+]);
+
+/** Minuscules, sans accents ni ponctuation ; les initiales « D. K. » deviennent « dk ». */
+export function normaliser(texte = '') {
+  const simple = String(texte)
+    .replace(/[øØœŒæÆßłŁđĐ]/g, (c) => LETTRES[c])
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+  // Deux initiales ou plus à la suite se recollent : « d k hood » → « dk hood ».
+  return simple.replace(/\b([a-z])((?: [a-z]\b)+)/g, (tout) => tout.replace(/ /g, ''));
+}
+
+/** Mots significatifs, sans doublon. */
+export function jetons(texte) {
+  return [...new Set(normaliser(texte).split(' ').filter((m) => m && !VIDES.has(m)))];
+}
+
+/** Mots significatifs tels que tapés (accents gardés), pour les sources qui ne les ignorent pas. */
+export function motsBruts(texte = '') {
+  const vus = new Set();
+  return String(texte)
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((m) => {
+      const n = normaliser(m);
+      if (!n || VIDES.has(n) || vus.has(n)) return false;
+      vus.add(n);
+      return true;
+    });
+}
+
+/** Titre sans sous-titre (« Code 612 : qui a tué… », « Nymphéas noirs - un roman policier… »). */
+export function titrePrincipal(titre = '') {
+  return String(titre).split(/\s*[:;]\s+|\s+[-–—]\s+|\s+\(|\s*\.\s+(?=[A-ZÀ-Ý])/)[0].trim();
+}
+
+// « Hamish Macbeth 29 - Panique en cuisine ! », « Titre (Série, tome 3) »,
+// « Titre (Un thriller FBI Remi Laurent – Livre 5) », « Série - tome 3 ».
+const FORMES_SERIE = [
+  { re: /^(.+?)\s+(\d{1,3})\s+[-–—]\s+(.+)$/, serie: 1, tome: 2, titre: 3 },
+  { re: /^(.+?)\s*\((.+?)[,\s]*[-–—]?\s*(?:tome|t\.|livre|vol\.?|volume|n°)\s*(\d{1,3})\)\s*(?:\(.*\))?$/i, titre: 1, serie: 2, tome: 3 },
+];
+// « N.E.O. - tome 2 Les deux châteaux », « Les Chroniques de Bond Street - tome 3 ».
+const SERIE_TOME = /^(.+?)\s+[-–—]\s+tome\s+(\d{1,3})\b\s*(.*)$/i;
+
+/** Sépare le titre, la série et le tome quand le titre les porte. */
+export function decouperTitre(brut = '') {
+  const titre = String(brut).replace(/\s*\((?:French Edition|édition française)\)\s*$/i, '').trim();
+  for (const f of FORMES_SERIE) {
+    const m = titre.match(f.re);
+    if (m) {
+      const serie = m[f.serie].replace(/^(?:un|une)\s+/i, '').trim();
+      return { titre: m[f.titre].trim(), serie, tome: Number(m[f.tome]) };
+    }
+  }
+  const m = titre.match(SERIE_TOME);
+  if (m) {
+    const [, serie, tome, reste] = m;
+    return { titre: titrePrincipal(reste) || `${serie.trim()} ${tome}`, serie: serie.trim(), tome: Number(tome) };
+  }
+  return { titre, serie: null, tome: null };
+}
+
+/** Noms d'une mention « M.C. Beaton & Marina Boraso » ou « A, B ». */
+export function noms(mention = '') {
+  return String(mention)
+    .split(/\s+&\s+|\s*,\s+|\s+et\s+/)
+    .map((n) => n.trim())
+    .filter(Boolean);
+}
+
+/** Clé d'auteur : les mots du nom, triés (« Bussi Michel » = « Michel Bussi »). */
+export function cleAuteur(nom) {
+  return jetons(nom).sort().join(' ');
+}
+
+/** Clé d'un livre : titre principal normalisé + auteur principal. */
+export function cleLivre(titre, auteur) {
+  return `${normaliser(titrePrincipal(decouperTitre(titre).titre))}|${cleAuteur(auteur)}`;
+}
+
+const inclus = (petit, grand) => petit.every((m) => grand.includes(m));
+const part = (q, t) => (t.length ? q.filter((m) => t.includes(m)).length / t.length : 0);
+
+/** Le titre correspond assez : tous les mots demandés y sont, et ils en font au moins la moitié. */
+export function titreCorrespond(demande, titre) {
+  const q = jetons(demande);
+  const t = jetons(titrePrincipal(titre));
+  return q.length > 0 && inclus(q, t) && part(q, t) >= 0.5;
+}
+
+/** L'auteur correspond : tous les mots du nom demandé sont dans l'un des noms. */
+export function auteurCorrespond(demande, mention) {
+  const q = jetons(demande);
+  return q.length > 0 && noms(mention).some((n) => inclus(q, jetons(n)));
+}
+
+/** Dans une mention à plusieurs noms (auteur et traducteurs), celui qui correspond. */
+export function choisirAuteur(mention, demande) {
+  const liste = noms(mention);
+  if (demande) {
+    const q = jetons(demande);
+    const trouve = liste.find((n) => q.some((m) => jetons(n).includes(m)));
+    if (trouve) return trouve;
+  }
+  return liste[0] ?? '';
+}
+
+/**
+ * Un résultat correspond-il à une recherche libre ? Lili a tapé un auteur, un
+ * titre, une série, ou un peu des deux. Rend 'auteur', 'titre', 'serie' ou null.
+ */
+export function correspondance(q, { titre, auteur, serie }) {
+  const mots = jetons(q);
+  if (!mots.length) return null;
+  const listeNoms = noms(auteur).map(jetons);
+  if (listeNoms.some((n) => inclus(mots, n))) return 'auteur';
+  const decoupe = decouperTitre(titre);
+  const t = jetons(titrePrincipal(decoupe.titre));
+  const s = jetons(serie ?? decoupe.serie ?? '');
+  const ts = [...new Set([...t, ...s])];
+  if (inclus(mots, t) && part(mots, t) >= 0.5) return 'titre';
+  if (s.length && inclus(mots, s) && part(mots, s) >= 0.5) return 'serie';
+  // Une expression d'au moins deux mots dans le titre complet : « commissaire dupin »
+  // dans « L'Inconnu de Port Bélon : une enquête du commissaire Dupin ».
+  if (mots.length >= 2 && ` ${normaliser(titre)} `.includes(` ${normaliser(q)} `)) return 'titre';
+  // Un peu des deux : « bussi nympheas noirs ».
+  for (const n of listeNoms) {
+    const reste = mots.filter((m) => !n.includes(m));
+    if (reste.length < mots.length && reste.length && inclus(reste, ts) && part(reste, t) >= 0.5) return 'titre';
+  }
+  return null;
+}
+
+// Apostrophes perdues à l'encodage : « l arracher », « qu il », « aujourd hui ».
+// (Sans \\b : en JavaScript, « prêt à » y verrait un « t » isolé.)
+const ELISIONS = /(?<!\p{L})([cdjlmnst]|qu|jusqu|lorsqu|puisqu|quoiqu|presqu|aujourd)\s(?=[aeiouyhàâäéèêëîïôöùûü])/giu;
+
+/** Nettoie un résumé d'origine : HTML, apostrophes perdues, œ disparus, « & » pour « … », mentions parasites. */
+export function nettoyerResume(texte) {
+  if (!texte) return null;
+  let t = String(texte)
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/p>\s*<p[^>]*>/gi, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&quot;/g, '"')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&');
+  // Le « œ » mangé devient « S » : cSur, sSur, Suvre, vSu, nSud, mSurs.
+  t = t
+    .replace(/(?<!\p{L})([cs])S(urs?)\b/gu, '$1œ$2')
+    .replace(/(?<!\p{L})([CS])S(urs?)\b/gu, (_, l, fin) => `${l}œ${fin}`)
+    .replace(/\bSuvres?\b/g, (m) => m.replace('Su', 'œu'))
+    .replace(/\bmSurs\b/g, 'mœurs')
+    .replace(/\bvSux?\b/g, (m) => m.replace('S', 'œ'))
+    .replace(/\bnSuds?\b/g, (m) => m.replace('S', 'œ'));
+  // « & » collé à un mot en guise de points de suspension. Si le texte en a,
+  // les « & » isolés en sont aussi ; sinon « Brodard & Taupin » reste tel quel.
+  if (/[\p{L}.!?]&(?=\s|$)/u.test(t)) t = t.replace(/(?<=\S)&(?=\s|$)/g, '…').replace(/\s&(?=\s)/g, '…');
+  t = t.replace(ELISIONS, (_, mot) => `${mot}’`);
+  // Mentions parasites.
+  t = t
+    .replace(/\b(?:Interprétation humaine|Voix de synthèse|Texte intégral|Livre audio)\b\s*[.:!-]?/gi, '')
+    .replace(/[ \t]+/g, ' ')
+    .replace(/ ?\n ?/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .replace(/\s+([.,])/g, '$1')
+    .trim();
+  return t || null;
+}

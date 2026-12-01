@@ -15,6 +15,8 @@ const app = creerApp({
   secretSession: process.env.SESSION_SECRET,
   // En local sans HTTPS, COOKIE_SECURE=false ; jamais en production.
   cookieSecure: process.env.COOKIE_SECURE !== 'false',
+  // Sans clé, la recherche se passe de Google Books.
+  cleGoogle: process.env.GOOGLE_BOOKS_KEY?.trim() || null,
 });
 
 const port = Number(process.env.PORT ?? 8787);

@@ -24,7 +24,15 @@
   </section>
   <section class="panneau" id="chercher" data-panneau="chercher" aria-labelledby="titre-chercher" hidden>
     <h1 id="titre-chercher">Chercher</h1>
-    <p class="vide">Bientôt, tu pourras chercher un livre par son titre ou son auteur.</p>
+    <form class="recherche" role="search" data-recherche>
+      <label for="champ-recherche">Un titre ou un auteur</label>
+      <div class="recherche-ligne">
+        <input id="champ-recherche" name="q" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="Bussi, Nymphéas noirs…" required>
+        <button type="submit">Chercher</button>
+      </div>
+    </form>
+    <p class="etat" data-etat aria-live="polite"></p>
+    <ul class="resultats" data-resultats></ul>
   </section>
   <section class="panneau" id="liste" data-panneau="liste" aria-labelledby="titre-liste" hidden>
     <h1 id="titre-liste">Ma liste</h1>
@@ -54,5 +62,21 @@
     <span>Déjà lus</span>
   </a>
 </nav>
+
+<dialog class="fiche" data-fiche aria-labelledby="fiche-titre">
+  <button type="button" class="retour" data-fermer>← Retour</button>
+  <div class="fiche-tete">
+    <img class="couverture" data-fiche-couverture alt="" width="300" height="450">
+    <div>
+      <h2 id="fiche-titre" data-fiche-titre></h2>
+      <p class="fiche-auteur" data-fiche-auteur></p>
+      <p class="fiche-serie" data-fiche-serie></p>
+      <p class="fiche-annee" data-fiche-annee></p>
+    </div>
+  </div>
+  <div class="fiche-resume" data-fiche-resume></div>
+  <p class="provenance" data-fiche-provenance></p>
+</dialog>
+<script type="module" src="/chercher.js"></script>
 </body>
 </html>
