@@ -20,6 +20,7 @@ import { routesChercher, routesLivres } from './routes-livres.mjs';
 import { routesListe } from './routes-liste.mjs';
 import { routesLus } from './routes-lus.mjs';
 import { creerEnrichisseur } from './enrichissement.mjs';
+import { scriptServiceWorker } from './sw.mjs';
 
 export const DOSSIER_APP = fileURLToPath(new URL('../app/', import.meta.url));
 const NOM_COOKIE = 'lili';
@@ -30,9 +31,10 @@ const DUREE_COOKIE_S = 400 * 24 * 3600;
 const MAX_ECHECS_CONNEXION = 10;
 const FENETRE_ECHECS_MS = 15 * 60 * 1000;
 
-// Servis sans cookie : l'accueil doux et de quoi l'afficher. Rien de l'app.
-const PUBLICS = new Set(['/theme.css', '/chat.svg']);
-const PREFIXES_PUBLICS = ['/polices/'];
+// Servis sans cookie : l'accueil doux et de quoi l'afficher, plus le manifeste
+// et les icônes, que Chrome demande sans cookie. Rien de l'app.
+const PUBLICS = new Set(['/theme.css', '/chat.svg', '/manifest.webmanifest']);
+const PREFIXES_PUBLICS = ['/polices/', '/icones/'];
 const PAGE_ACCUEIL = '/scanne.html';
 const PAGE_LIEN_INVALIDE = '/lien-invalide.html';
 
@@ -49,6 +51,7 @@ const TYPES = {
   '.txt': 'text/plain; charset=utf-8',
   '.woff2': 'font/woff2',
 };
+const EXTENSIONS_SERVIES = new Set(Object.keys(TYPES));
 
 /**
  * Fabrique l'app Hono. Aucune entrée-sortie à l'import : tout arrive par options.
@@ -164,6 +167,14 @@ export function creerApp({
   // Les routes des tickets suivants se montent ici : app.route('/api/x', routesX(deps)).
 
   app.all('/api/*', (c) => c.json({ erreur: 'Introuvable' }, 404));
+
+  // Service worker : réservé au compte connecté, précédé de sa version et de
+  // la liste de l'interface à mettre en cache (serveur/sw.mjs).
+  app.get('/sw.js', async (c) => {
+    if (!compteConnecte(c)) return c.text('Connexion requise', 401);
+    const script = await scriptServiceWorker(dossierApp, EXTENSIONS_SERVIES);
+    return c.body(script, 200, { 'Content-Type': TYPES['.js'], 'Cache-Control': 'no-cache' });
+  });
 
   app.on(['GET', 'HEAD'], '*', async (c) => {
     const chemin = resoudreChemin(c.req.path);

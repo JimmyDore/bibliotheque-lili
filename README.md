@@ -51,13 +51,19 @@ serveur/   Node + Hono + node:sqlite
   lectures.mjs   Déjà lus : les lectures d'un compte (avis, petit mot, « à trier »)
   routes-lus.mjs /api/lus
   enregistrements/  vraies réponses des sources, rejouées par les tests
+  sw.mjs         sw.js servi précédé de sa version et de la liste de l'interface
   banc.mjs       banc de test partagé (serveur en mémoire)
   *.test.mjs     tests, à côté du code
 app/       front en HTML, CSS et JS, sans build, servi tel quel
   theme.css      couleurs et polices, public
   style.css      l'app connectée
   polices/       Nunito et Fraunces (licence OFL), hébergées ici
+  manifest.webmanifest, icones/  PWA, publics (Chrome les demande sans cookie)
+  sw.js          service worker ; pwa.js l'enregistre
+  hors-ligne.js  mode consultation hors connexion (data-action)
+  installation.js  invite d'installation et guide illustré
 outils/    commandes locales jamais déployées
+  icones.mjs     icônes PNG depuis app/chat.svg (Chrome sans interface), à relancer si le chat change
   carte/         carte cadeau à imprimer (gabarit HTML pur + commande Chrome/pdftoppm)
   enregistrer-sources.mjs  enregistre les vraies réponses des sources pour les tests
   enregistrer-haiku.mjs    enregistre les vraies réponses de Claude Haiku pour les tests
@@ -98,6 +104,17 @@ Déjà lus : une lecture a un avis (`aime`, `bof` ou `null` pour non noté), un 
 - `DELETE /api/lus/:id` supprime la lecture ; `POST /api/lus/:id/pas-encore-lu` la retire et remet le livre dans Ma liste « téléchargé » (404 si le livre n'est pas lu).
 
 Côté serveur (serveur/lectures.mjs), pour l'import et l'écran de tri : `ajouterLecture(db, compteId, livreId, { quand, aTrier })` crée une lecture si elle n'existe pas, sans toucher Ma liste ni une lecture existante, et rend vrai si elle l'a créée ; `noterLecture`, `pasEncoreLu`, `marquerLu`, `supprimerLecture` et `enTransaction` (SAVEPOINT, s'imbrique) font le reste.
+
+### PWA et hors connexion
+
+`app/sw.js` est servi (avec cookie) précédé de `self.LILI = { version, fichiers }` : tous les fichiers de `app/` sauf `sw.js`, les pages sans session et les tests. Un fichier ajouté entre tout seul dans le cache, et tout changement de contenu change la version.
+
+- Interface : le réseau d'abord (3,5 s), sinon la copie en cache.
+- `GET /api/*` : le réseau d'abord, la dernière réponse réussie de chaque adresse est gardée. Une copie servie hors connexion porte l'en-tête `x-lili-hors-ligne`.
+- Couvertures (`/api/livres/:id/couverture`) : le cache d'abord, gardé d'une version à l'autre.
+- Un 401 efface les données gardées.
+
+Côté front, `api()` (app/etat.js) signale à `hors-ligne.js` si le réseau a répondu. Tant qu'il manque, `<html data-hors-ligne>` est posé et un bandeau s'affiche. **Tout élément qui écrit sur le serveur porte `data-action`** : un bouton, un lien, ou un formulaire (avec son bouton d'envoi). Hors connexion, il est grisé, et un toucher affiche un message doux au lieu de lancer l'action. Un nouvel écran (tri, suggestions) n'a qu'à marquer ses boutons. `direDoucement(message)` affiche une bulle passagère. L'événement `reseau` (`detail.enLigne`) permet de recharger un écran au retour de la connexion. `annoncerEtat` relit la fiche du livre, pour que sa copie hors connexion porte le nouvel état.
 
 ### Tests
 

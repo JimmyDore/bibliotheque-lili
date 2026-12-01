@@ -1,6 +1,7 @@
 // État d'un livre pour le compte : ce que l'API joint à chaque livre
 // (`etat: { liste: { statut } | null, lu: { avis, mot, … } | null }`), dit en
 // mots, et le fetch commun.
+import { signalerReseau } from './hors-ligne.js';
 
 export const STATUTS = [
   { code: 'a-chercher', libelle: 'À chercher', icone: '🔎' },
@@ -26,13 +27,24 @@ export function texteEtat(etat) {
   return `Dans ma liste · ${libelleStatut(etat.liste.statut).toLowerCase()}`;
 }
 
-/** Appel JSON à l'API ; un 401 recharge la page (retour à l'accueil). */
+/**
+ * Appel JSON à l'API ; un 401 recharge la page (retour à l'accueil). Signale
+ * au mode hors connexion (hors-ligne.js) si le réseau a répondu, ou si la
+ * réponse vient du cache du service worker (en-tête x-lili-hors-ligne).
+ */
 export async function api(url, { method = 'GET', corps } = {}) {
-  const res = await fetch(url, {
-    method,
-    headers: { accept: 'application/json', ...(corps ? { 'content-type': 'application/json' } : {}) },
-    ...(corps ? { body: JSON.stringify(corps) } : {}),
-  });
+  let res;
+  try {
+    res = await fetch(url, {
+      method,
+      headers: { accept: 'application/json', ...(corps ? { 'content-type': 'application/json' } : {}) },
+      ...(corps ? { body: JSON.stringify(corps) } : {}),
+    });
+  } catch (erreur) {
+    signalerReseau(false);
+    throw erreur;
+  }
+  signalerReseau(!res.headers.has('x-lili-hors-ligne'));
   if (res.status === 401) {
     location.reload();
     throw new Error('Connexion requise');
@@ -42,4 +54,8 @@ export async function api(url, { method = 'GET', corps } = {}) {
 }
 
 /** Prévient toute l'app qu'un livre a changé d'état (cartes, fiche, Ma liste). */
-export const annoncerEtat = (id, etat) => document.dispatchEvent(new CustomEvent('etat-livre', { detail: { id, etat } }));
+export function annoncerEtat(id, etat) {
+  document.dispatchEvent(new CustomEvent('etat-livre', { detail: { id, etat } }));
+  // Relit la fiche pour que sa copie gardée hors connexion (sw.js) porte le nouvel état.
+  fetch(`/api/livres/${id}`, { headers: { accept: 'application/json' } }).catch(() => {});
+}

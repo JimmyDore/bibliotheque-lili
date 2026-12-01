@@ -20,6 +20,7 @@ const bouton = (texte, classe, action) => {
   b.type = 'button';
   b.className = classe;
   b.textContent = texte;
+  b.dataset.action = ''; // écrit sur le serveur : désactivé hors connexion (hors-ligne.js)
   b.addEventListener('click', action);
   return b;
 };
@@ -133,5 +134,9 @@ document.addEventListener('etat-livre', ({ detail: { id, etat } }) => {
 });
 window.addEventListener('hashchange', () => {
   if (location.hash === '#liste') charger();
+});
+// Retour de la connexion : la liste se remet à jour.
+document.addEventListener('reseau', ({ detail }) => {
+  if (detail.enLigne) charger();
 });
 charger();

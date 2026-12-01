@@ -2,6 +2,7 @@
 // `ouvrirFiche` servent aussi à Ma liste ; les actions de la fiche sont posées
 // par liste.js à l'événement `fiche-ouverte`.
 import { api, texteEtat } from './etat.js';
+import { direDoucement, estHorsLigne } from './hors-ligne.js';
 
 const formulaire = document.querySelector('[data-recherche]');
 const champ = formulaire.querySelector('input');
@@ -90,7 +91,10 @@ export async function ouvrirFiche(id) {
   try {
     livre = await lireJson(`/api/livres/${id}`);
   } catch {
-    etat.textContent = 'Impossible d’ouvrir ce livre pour l’instant.';
+    // Hors connexion, seules les fiches déjà vues sont gardées.
+    direDoucement(estHorsLigne()
+      ? 'Cette fiche n’a pas encore été ouverte avec du réseau : elle sera là dès que la connexion revient.'
+      : 'Impossible d’ouvrir ce livre pour l’instant.');
     return;
   }
   $('couverture').src = livre.couverture;
