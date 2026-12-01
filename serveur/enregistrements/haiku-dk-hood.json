@@ -1,14 +1,104 @@
 {
  "scenario": "haiku-dk-hood",
- "enregistre_le": null,
- "ecrit_a_la_main": "Écrit à la main au format exact de l'API Messages, en attendant la clé Anthropic. À réenregistrer : ANTHROPIC_API_KEY=… node outils/enregistrer-haiku.mjs",
+ "enregistre_le": "2026-12-01",
  "reponses": [
   {
-   "url": "https://api.anthropic.com/v1/messages",
-   "corpsContient": "Titre : Bring Me Flowers\nAuteur : D.K. Hood\n",
-   "statut": 200,
-   "type": "application/json",
-   "corps": "{\"id\":\"msg_01Ecrit03AlaMainEnAttenteDeCle\",\"type\":\"message\",\"role\":\"assistant\",\"model\":\"claude-haiku-5-5\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"\",\"signature\":\"EqQBCkgIBhABGAIiQxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx3\"},{\"type\":\"text\",\"text\":\"{\\\"genre\\\":\\\"polar\\\",\\\"sous_genre\\\":\\\"thriller\\\",\\\"chats\\\":false,\\\"ton\\\":\\\"sombre\\\",\\\"jeunesse\\\":false,\\\"resume\\\":\\\"Au fond de la forêt, près d’un sentier de randonnée, la lycéenne Felicity Parker est retrouvée allongée sur un rocher, un bouquet de fleurs fraîchement cueillies à ses côtés. Quand le corps d’une autre jeune fille est découvert à la piscine municipale, lui aussi accompagné de fleurs, l’inspectrice Jenna Alton reconnaît la marque d’un tueur en série. Alors que la peur gagne la ville, elle doit passer au crible l’entourage des victimes pour le retrouver avant qu’il ne frappe de nouveau.\\\"}\"}],\"stop_reason\":\"end_turn\",\"stop_sequence\":null,\"stop_details\":null,\"usage\":{\"input_tokens\":1650,\"cache_creation_input_tokens\":0,\"cache_read_input_tokens\":0,\"output_tokens\":210,\"service_tier\":\"standard\"}}"
+   "entreeContient": "Titre : Bring Me Flowers\nAuteur : D.K. Hood\n",
+   "sortie": {
+    "duration_api_ms": 3877,
+    "stop_reason": "tool_use",
+    "total_cost_usd": 0.0007461,
+    "usage": {
+     "input_tokens": 2,
+     "cache_creation_input_tokens": 1816,
+     "cache_read_input_tokens": 1320,
+     "output_tokens": 739,
+     "output_tokens_details": {
+      "thinking_tokens": 305
+     },
+     "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+     },
+     "service_tier": "standard",
+     "cache_creation": {
+      "ephemeral_1h_input_tokens": 1816,
+      "ephemeral_5m_input_tokens": 0
+     },
+     "inference_geo": "global",
+     "iterations": [],
+     "speed": "standard",
+     "fallback_credit": null
+    },
+    "modelUsage": {
+     "claude-haiku-5-5": {
+      "inputTokens": 2,
+      "outputTokens": 739,
+      "cacheReadInputTokens": 1320,
+      "cacheCreationInputTokens": 1816,
+      "webSearchRequests": 0,
+      "costUSD": 0.0007461,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 305,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 1816,
+      "canonicalModel": "claude-haiku-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+     }
+    },
+    "permission_denials": [],
+    "terminal_reason": "completed",
+    "fast_mode_state": "off",
+    "fast_mode_disabled_reason": "sdk_opt_in_required",
+    "subagent_stats": {
+     "spawned": 0,
+     "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+     },
+     "started_in_background": 0,
+     "max_depth": 0,
+     "spawned_by_subagents": 0,
+     "completed": 0,
+     "failed": 0,
+     "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+     },
+     "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+     },
+     "by_type": {}
+    },
+    "safety_stops": 0,
+    "is_error": false,
+    "num_turns": 2,
+    "subtype": "success",
+    "api_error_status": null,
+    "result": "{\"genre\":\"polar\",\"sous_genre\":\"thriller\",\"chats\":false,\"ton\":\"sombre\",\"jeunesse\":false,\"resume\":\"Dans la forêt, près d'un sentier de randonnée très fréquenté, la lycéenne Felicity Parker est retrouvée disposée sur un rocher, à côté d'un bouquet de fleurs fraîchement cueillies. Lorsqu'on découvre le corps d'une autre adolescente dans la piscine municipale, avec le même bouquet, la détective Jenna Alton soupçonne un tueur en série, peut-être originaire de la ville, et doit examiner l'entourage des deux jeunes filles alors que la peur gagne la communauté. Les victimes étaient sorties seules et se trouvaient à des endroits où elles n'auraient pas dû être : ont-elles été prises au hasard ou connaissaient-elles leur meurtrier ?\"}",
+    "structured_output": {
+     "genre": "polar",
+     "sous_genre": "thriller",
+     "chats": false,
+     "ton": "sombre",
+     "jeunesse": false,
+     "resume": "Dans la forêt, près d'un sentier de randonnée très fréquenté, la lycéenne Felicity Parker est retrouvée disposée sur un rocher, à côté d'un bouquet de fleurs fraîchement cueillies. Lorsqu'on découvre le corps d'une autre adolescente dans la piscine municipale, avec le même bouquet, la détective Jenna Alton soupçonne un tueur en série, peut-être originaire de la ville, et doit examiner l'entourage des deux jeunes filles alors que la peur gagne la communauté. Les victimes étaient sorties seules et se trouvaient à des endroits où elles n'auraient pas dû être : ont-elles été prises au hasard ou connaissaient-elles leur meurtrier ?"
+    },
+    "ttft_ms": 2253,
+    "type": "result",
+    "duration_ms": 3899,
+    "ttft_stream_ms": 848,
+    "time_to_request_ms": 23,
+    "first_content_frame_ms": 848,
+    "queued_turn_count": 0,
+    "result_index": 0
+   }
   }
  ]
 }

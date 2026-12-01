@@ -4,11 +4,11 @@
 //   npm run collecte -- --max 50     # une tranche plus grosse
 //   npm run collecte -- --forcer     # refait aussi les requêtes de la semaine
 //
-// En production : ssh hetzner docker exec bibliotheque-lili-web npm run collecte
+// En production : ssh hetzner docker exec library-web npm run collecte
 // Même base et mêmes clés que le serveur (DATA_DIR, GOOGLE_BOOKS_KEY,
-// ANTHROPIC_API_KEY). La commande attend la fin de l'enrichissement par Haiku.
+// CLAUDE_CODE_OAUTH_TOKEN). La commande attend la fin de l'enrichissement par Haiku.
 import { parseArgs } from 'node:util';
-import { lireConfig, ouvrirDonnees } from './config.mjs';
+import { lireConfig, ouvrirDonnees, claudeDepuis } from './config.mjs';
 import { creerApp } from './app.mjs';
 
 const { values } = parseArgs({ options: { max: { type: 'string' }, forcer: { type: 'boolean', default: false } } });
@@ -25,7 +25,7 @@ const app = creerApp({
   // L'app n'est pas servie : le secret ne signe aucun cookie ici.
   secretSession: config.secretSession || 'collecte-a-la-main',
   cleGoogle: config.cleGoogle,
-  cleAnthropic: config.cleAnthropic,
+  claude: claudeDepuis(config),
   journal: (m) => console.warn(m),
 });
 

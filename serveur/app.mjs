@@ -64,18 +64,18 @@ const EXTENSIONS_SERVIES = new Set(Object.keys(TYPES));
  * @param {import('node:sqlite').DatabaseSync} options.db base ouverte par ouvrirBase
  * @param {string} options.secretSession clé de signature des cookies (SESSION_SECRET)
  * @param {() => Date} [options.maintenant] horloge
- * @param {typeof fetch} [options.fetch] pour tout appel sortant (sources, Anthropic)
+ * @param {typeof fetch} [options.fetch] pour tout appel sortant aux sources
  * @param {boolean} [options.cookieSecure] false seulement en local sans HTTPS
  * @param {string} [options.dossierApp] dossier des fichiers servis
  * @param {(ms: number) => Promise<void>} [options.attendre] pause entre deux appels aux sources
  * @param {string} [options.cleGoogle] clé Google Books ; sans elle, Google n'est pas appelé
  * @param {number} [options.quotaGoogle] appels à Google Books sur 24 h (défaut 1 000)
  * @param {object} [options.catalogue] module catalogue déjà construit (sinon créé ici)
- * @param {string} [options.cleAnthropic] clé de l'API Anthropic ; sans elle, Haiku n'est pas appelé
+ * @param {Function} [options.claude] lanceur de `claude -p` (claude-cli.mjs) ; sans lui, Haiku n'est pas appelé
  * @param {(message: string) => void} [options.journal] où noter les incidents des tâches de fond
  * @param {string} [options.heureCollecte] heure de Paris (HH:MM) de la collecte nocturne
  * @param {string[]} [options.famillesCollecte] noms des familles de requêtes de la collecte (toutes par défaut)
- * @param {object} [options.autres] toute autre option (client Anthropic, config…)
+ * @param {object} [options.autres] toute autre option (config…)
  *   est transmise telle quelle aux modules de routes dans `deps`
  */
 export function creerApp({
@@ -89,7 +89,7 @@ export function creerApp({
   cleGoogle = null,
   quotaGoogle,
   catalogue,
-  cleAnthropic = null,
+  claude = null,
   journal = (m) => console.warn(m),
   heureCollecte = '03:30',
   famillesCollecte,
@@ -105,7 +105,7 @@ export function creerApp({
     fetch,
     catalogue: catalogue ?? creerCatalogue({ fetch, maintenant, attendre, cleGoogle, quotaGoogle }),
     // Classement et résumé réécrit par Haiku, en tâche de fond.
-    enrichisseur: creerEnrichisseur({ db, fetch, maintenant, cleAnthropic, journal }),
+    enrichisseur: creerEnrichisseur({ db, maintenant, claude, journal }),
     ...autres,
   };
   // Collecte de la réserve des suggestions (serveur/collecte.mjs).

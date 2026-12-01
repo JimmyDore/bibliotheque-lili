@@ -1,7 +1,7 @@
 // Point d'entrée : lit la configuration (serveur/config.mjs), ouvre la base,
 // construit l'app avec les vraies dépendances et écoute.
 import { serve } from '@hono/node-server';
-import { lireConfig, ouvrirDonnees } from './config.mjs';
+import { lireConfig, ouvrirDonnees, claudeDepuis } from './config.mjs';
 import { creerApp } from './app.mjs';
 
 const config = lireConfig();
@@ -12,7 +12,7 @@ const app = creerApp({
   secretSession: config.secretSession,
   cookieSecure: config.cookieSecure,
   cleGoogle: config.cleGoogle,
-  cleAnthropic: config.cleAnthropic,
+  claude: claudeDepuis(config),
   heureCollecte: config.heureCollecte,
 });
 

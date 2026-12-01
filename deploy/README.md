@@ -11,7 +11,7 @@ Chaque push sur `main` lance `.github/workflows/deploy.yml` :
    se saute tout seul sans Chrome ou Poppler.
 2. **deploy** (si les tests passent) :
    - vérifie que `SESSION_SECRET` est présent. `GOOGLE_BOOKS_KEY` et
-     `ANTHROPIC_API_KEY` sont facultatives : sans elles, l'app se passe de
+     `CLAUDE_CODE_OAUTH_TOKEN` sont facultatifs : sans eux, l'app se passe de
      Google Books ou de Haiku, et la CI le signale par un avertissement ;
    - refuse une valeur avec un antislash ou un retour à la ligne ;
    - se connecte en SSH à `root@77.42.23.215` avec la clé `DEPLOY_SSH_KEY` ;
@@ -29,7 +29,9 @@ Chaque push sur `main` lance `.github/workflows/deploy.yml` :
 
 Le conteneur `library-web` écoute sur le port 8787 sans le publier. Il rejoint
 le réseau Docker externe `ravetycoon_default`, où le Caddy partagé (repo
-RaveTycoon, `deploy/Caddyfile`) le trouve par son nom. La collecte nocturne de
+RaveTycoon, `deploy/Caddyfile`) le trouve par son nom. L'image (Debian slim)
+contient Claude Code, installé par le dépôt apt signé d'Anthropic ; reconstruire
+l'image prend sa dernière version. La collecte nocturne de
 la réserve tourne dans le conteneur, à 03:30 heure de Paris (`COLLECTE_HEURE`).
 
 Pour redéployer sans nouveau commit : `gh workflow run deploy.yml -R JimmyDore/bibliotheque-lili`.
@@ -57,7 +59,7 @@ L'import des lectures se lance depuis le Mac, contre la production :
 | `DEPLOY_KNOWN_HOSTS` | sortie de `ssh-keyscan 77.42.23.215` |
 | `SESSION_SECRET` | clé de signature des cookies. La changer déconnecte tous les téléphones |
 | `GOOGLE_BOOKS_KEY` | clé Google Books (restreinte à Books API), copie de `~/Documents/bibliotheque-lili-donnees/.env` |
-| `ANTHROPIC_API_KEY` | clé de l'API Claude pour Haiku (classement, résumés) |
+| `CLAUDE_CODE_OAUTH_TOKEN` | jeton de l'abonnement Claude (`claude setup-token`), le même que le hub : Haiku (classement, résumés) passe par `claude -p` dans le conteneur, sur l'abonnement et sans clé d'API |
 | `R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | sauvegardes Cloudflare R2 (copiés depuis le serveur) |
 | `SLACK_WEBHOOK_URL` | alerte Slack en cas d'échec de sauvegarde |
 

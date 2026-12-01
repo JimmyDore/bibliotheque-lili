@@ -2,11 +2,11 @@
 // secours tout de suite, puis Claude Haiku en tâche de fond (un appel par
 // livre, l'un après l'autre). La recherche n'attend jamais Haiku.
 //
-//   const enrichisseur = creerEnrichisseur({ db, fetch, maintenant, cleAnthropic });
+//   const enrichisseur = creerEnrichisseur({ db, maintenant, claude });
 //   enrichisseur.planifier(ids)    // après rangerLivres ; rend la main aussitôt
 //   await enrichisseur.fini()      // attend la fin de la file (tests, commandes)
 //
-// Sans clé ou en cas d'erreur de l'API, le classement de secours reste, et
+// Sans jeton Claude ou en cas d'erreur, le classement de secours reste, et
 // la fiche montre le résumé d'origine nettoyé.
 import { livreParId, editionsDuLivre } from './livres.mjs';
 import { PROVENANCES } from './catalogue/index.mjs';
@@ -35,12 +35,12 @@ function ficheHaiku(livre, editions) {
 /**
  * @param {object} o
  * @param {import('node:sqlite').DatabaseSync} o.db
- * @param {typeof fetch} o.fetch
  * @param {() => Date} o.maintenant
- * @param {string | null} [o.cleAnthropic] sans clé, Haiku n'est jamais appelé
+ * @param {((args: string[], entree: string) => Promise<object>) | null} [o.claude]
+ *   lanceur de `claude -p` (claude-cli.mjs) ; sans lui, Haiku n'est jamais appelé
  * @param {(message: string) => void} [o.journal] où noter les échecs de Haiku
  */
-export function creerEnrichisseur({ db, fetch, maintenant, cleAnthropic = null, journal = () => {} }) {
+export function creerEnrichisseur({ db, maintenant, claude = null, journal = () => {} }) {
   let file = Promise.resolve();
   const prevus = new Set();
 
@@ -48,7 +48,7 @@ export function creerEnrichisseur({ db, fetch, maintenant, cleAnthropic = null, 
     const livre = livreParId(db, id);
     if (!livre) return;
     try {
-      const c = await demanderHaiku({ fetch, cle: cleAnthropic, fiche: ficheHaiku(livre, editionsDuLivre(db, id)) });
+      const c = await demanderHaiku({ claude, fiche: ficheHaiku(livre, editionsDuLivre(db, id)) });
       enregistrerClassement(db, id, { ...c, resumeLu: livre.resume, par: 'haiku' }, maintenant().toISOString());
     } catch (e) {
       journal(`Haiku n'a pas classé le livre ${id} : ${e.message}`);
@@ -68,7 +68,7 @@ export function creerEnrichisseur({ db, fetch, maintenant, cleAnthropic = null, 
           const secours = classerSecours(livre, editionsDuLivre(db, id));
           enregistrerClassement(db, id, { ...secours, par: 'secours' }, maintenant().toISOString());
         }
-        if (!cleAnthropic || prevus.has(id)) continue;
+        if (!claude || prevus.has(id)) continue;
         prevus.add(id);
         file = file.then(() => enrichir(id)).finally(() => prevus.delete(id));
       }

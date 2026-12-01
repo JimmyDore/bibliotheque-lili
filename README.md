@@ -33,7 +33,7 @@ La carte sort par défaut dans `~/Documents/bibliotheque-lili-donnees/carte/`, j
 
 L'import demande le code du compte (ou l'URL `/c/<code>`) sans l'afficher, ou le lit dans `CODE_COMPTE`. Une ligne par livre : nom de fichier, « Titre - Auteur » ou titre seul. Chaque livre trouvé à coup sûr est importé aussitôt ; à la fin, chaque ligne douteuse ou introuvable se règle par un numéro de candidat, `i` (garder comme livre inconnu), `c` (corriger en « Titre - Auteur ») ou `p` (passer). Toutes les lectures arrivent « à trier », sans avis. La commande se relance sans risque : les lignes déjà importées sont sautées, les lignes passées ou dont une source n'a pas répondu sont reprises. Compter une vingtaine de minutes pour 450 livres (Apple : 20 appels par minute).
 
-Variables : `SESSION_SECRET` (obligatoire), `DATA_DIR` (défaut `./donnees`, ignoré par Git), `APP_URL` (base des liens affichés par `compte`), `GOOGLE_BOOKS_KEY` (facultative : sans elle, la recherche se passe de Google Books), `ANTHROPIC_API_KEY` (facultative : sans elle, les livres gardent le classement de secours et le résumé d'origine), `COLLECTE_HEURE` (heure de Paris de la collecte nocturne, défaut `03:30`), `PORT`, `HOST`, `COOKIE_SECURE=false` en local seulement.
+Variables : `SESSION_SECRET` (obligatoire), `DATA_DIR` (défaut `./donnees`, ignoré par Git), `APP_URL` (base des liens affichés par `compte`), `GOOGLE_BOOKS_KEY` (facultative : sans elle, la recherche se passe de Google Books), `CLAUDE_CODE_OAUTH_TOKEN` (facultatif : le jeton de l'abonnement Claude, créé par `claude setup-token`, pour Haiku par `claude -p` ; sans lui, les livres gardent le classement de secours et le résumé d'origine), `COLLECTE_HEURE` (heure de Paris de la collecte nocturne, défaut `03:30`), `PORT`, `HOST`, `COOKIE_SECURE=false` en local seulement.
 
 ## Production
 
@@ -56,7 +56,8 @@ serveur/   Node + Hono + node:sqlite
   catalogue/     le seul module qui parle aux sources (BnF SRU, Apple Books, Google Books)
   livres.mjs     catalogue partagé en base : livres, éditions, couvertures
   enrichissement.mjs  classement de secours puis Claude Haiku en tâche de fond
-  haiku.mjs      appel à l'API Messages (claude-haiku-5-5, sortie JSON par schéma)
+  haiku.mjs      appel à Haiku par `claude -p` (claude-haiku-5-5, sortie JSON par schéma)
+  claude-cli.mjs lance `claude -p` sur l'abonnement : jeton dans l'environnement, HOME temporaire
   classement-secours.mjs  genre deviné par éditeur, collection, genres Apple/Google, mots-clés
   classements.mjs  table `classements` : genre, sous-genre, chats, ton, jeunesse, résumé réécrit
   routes-livres.mjs  /api/chercher et /api/livres/:id(/couverture)
@@ -202,7 +203,7 @@ Un seul seam : l'API HTTP, sur le serveur démarré en mémoire (`app.request`, 
 
 Les réponses des sources sont rejouées avec `rejouer('michel-bussi', 'hood', …)` (serveur/enregistrements/rejouer.mjs) : un `fetch` qui sert les fichiers nommés, note ses `appels` et ses `manquants`, et échoue comme une source en panne sur une adresse inconnue. Ajouter un scénario dans `outils/enregistrer-sources.mjs`, puis `GOOGLE_BOOKS_KEY=… node outils/enregistrer-sources.mjs <scénario>` : la clé est retirée des adresses, les réponses sont allégées. Seulement des requêtes publiques de catalogue, jamais la liste de Lili.
 
-Les réponses de Haiku (`haiku-*.json`) se rejouent pareil : plusieurs réponses à la même adresse sont départagées par `corpsContient` (le début du message : titre et auteur). Les premières ont été écrites à la main au format de l'API Messages, en attendant la clé ; pour les remplacer par de vraies réponses : `ANTHROPIC_API_KEY=… node --disable-warning=ExperimentalWarning outils/enregistrer-haiku.mjs` (la clé ne quitte jamais l'en-tête), puis relancer `npm test`. `haiku-panne.json` (erreur 529) reste écrit à la main. Les tests ne fixent que ce qu'une réponse fidèle doit contenir.
+Les réponses de Haiku (`haiku-*.json`) sont la sortie JSON de `claude -p`, rejouée par `rejouerClaude` : chaque réponse sert au message qui contient son `entreeContient` (le début du message : titre et auteur). Pour les réenregistrer : `CLAUDE_CODE_OAUTH_TOKEN=… node --disable-warning=ExperimentalWarning outils/enregistrer-haiku.mjs` (le jeton ne quitte jamais l'environnement de la CLI), puis relancer `npm test`. `haiku-panne.json` (erreur 529) reste écrit à la main. Les tests ne fixent que ce qu'une réponse fidèle doit contenir.
 
 ## Confidentialité
 

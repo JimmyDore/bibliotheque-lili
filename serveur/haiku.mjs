@@ -1,15 +1,17 @@
-// Appel à Claude Haiku (API Messages d'Anthropic) par le `fetch` injecté :
+// Appel à Claude Haiku par `claude -p` (Claude Code sur l'abonnement de
+// Jimmy, voir claude-cli.mjs), lancé par la fonction `claude` injectée :
 // une fiche de livre en entrée, un classement et un résumé réécrit en sortie,
-// en JSON contraint par un schéma (output_config.format).
+// en JSON contraint par un schéma (--json-schema).
 //
 // Seules des données publiques de catalogue partent : titre, auteur, série,
 // éditeurs, genres, résumé de la source. Jamais rien sur Lili.
 import { GENRES, SOUS_GENRES, SOUS_GENRES_POLAR, TONS } from './classements.mjs';
 
 export const MODELE_HAIKU = 'claude-haiku-5-5';
-export const URL_MESSAGES = 'https://api.anthropic.com/v1/messages';
-const VERSION_API = '2026-10-21';
-const DELAI_MAX_MS = 60_000;
+// Sans outils, un tour ne peut que rendre la réponse ; la sortie structurée
+// peut en prendre un second si la première ne colle pas au schéma.
+const TOURS_MAX = 3;
+const BUDGET_MAX_USD = '0.05'; // garde-fou : un livre coûte environ 0,001 $
 
 const SCHEMA = {
   type: 'object',
@@ -53,35 +55,45 @@ export function texteFiche({ titre, auteur, serie, tome, annee, editeurs = [], c
   return lignes.join('\n');
 }
 
-/** Le corps de la requête à l'API Messages. */
-export function requeteHaiku(fiche) {
-  return {
-    model: MODELE_HAIKU,
-    max_tokens: 2048,
-    system: CONSIGNE,
-    messages: [{ role: 'user', content: texteFiche(fiche) }],
-    output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },
-  };
+/** Les arguments de `claude -p` pour un livre ; le message part sur l'entrée standard. */
+export function argumentsHaiku() {
+  return [
+    '--tools', '', // aucun outil intégré
+    '--strict-mcp-config', // aucun serveur MCP
+    '--setting-sources', '', // aucun réglage utilisateur ou projet, donc aucun hook
+    '--disable-slash-commands',
+    '--no-session-persistence',
+    '--system-prompt', CONSIGNE,
+    '--output-format', 'json',
+    '--json-schema', JSON.stringify(SCHEMA),
+    '--model', MODELE_HAIKU,
+    '--effort', 'low',
+    '--max-turns', String(TOURS_MAX),
+    '--max-budget-usd', BUDGET_MAX_USD,
+  ];
 }
 
 /**
- * Demande à Haiku le classement d'un livre. Lève une erreur si l'API échoue,
- * refuse, coupe la réponse ou rend un JSON hors schéma : l'appelant garde
- * alors le classement de secours.
+ * Demande à Haiku le classement d'un livre. Lève une erreur si la CLI échoue,
+ * si l'API refuse ou ne répond pas, ou si la sortie sort du schéma :
+ * l'appelant garde alors le classement de secours.
+ * @param {object} o
+ * @param {(args: string[], entree: string) => Promise<object>} o.claude voir claude-cli.mjs
  * @returns {Promise<{ genre, sousGenre, chats, ton, jeunesse, resume: string | null }>}
  */
-export async function demanderHaiku({ fetch, cle, fiche }) {
-  const res = await fetch(URL_MESSAGES, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-api-key': cle, 'anthropic-version': VERSION_API },
-    body: JSON.stringify(requeteHaiku(fiche)),
-    signal: AbortSignal.timeout(DELAI_MAX_MS),
-  });
-  const corps = await res.json().catch(() => null);
-  if (!res.ok) throw new Error(`Anthropic ${res.status} ${corps?.error?.type ?? ''}`.trim());
-  if (corps?.stop_reason !== 'end_turn') throw new Error(`Haiku s'est arrêté : ${corps?.stop_reason}`);
-  const texte = corps.content?.find((b) => b.type === 'text')?.text;
-  return lireSortie(JSON.parse(texte), fiche);
+export async function demanderHaiku({ claude, fiche }) {
+  const r = await claude(argumentsHaiku(), texteFiche(fiche));
+  if (r.is_error || r.subtype !== 'success') {
+    // Seuls les champs d'état de la CLI sont cités, jamais le texte rendu.
+    const details = [
+      r.api_error_status ? `HTTP ${r.api_error_status}` : null,
+      r.subtype && r.subtype !== 'success' ? r.subtype : null,
+      typeof r.terminal_reason === 'string' && r.terminal_reason !== 'completed' ? r.terminal_reason : null,
+    ].filter(Boolean);
+    throw new Error(`Claude en erreur : ${details.join(' ') || 'raison inconnue'}`);
+  }
+  if (!r.structured_output) throw new Error('Haiku n’a pas rendu de sortie structurée');
+  return lireSortie(r.structured_output, fiche);
 }
 
 function lireSortie(s, fiche) {

@@ -1,13 +1,18 @@
 {
  "scenario": "haiku-panne",
  "enregistre_le": null,
- "ecrit_a_la_main": "Écrit à la main au format des erreurs de l'API Messages (529 overloaded_error) : une panne ne s'enregistre pas sur commande.",
+ "ecrit_a_la_main": "Écrit à la main au format de sortie de `claude -p --output-format json` quand l'API répond 529 : une panne ne s'enregistre pas sur commande.",
  "reponses": [
   {
-   "url": "https://api.anthropic.com/v1/messages",
-   "statut": 529,
-   "type": "application/json",
-   "corps": "{\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\"Overloaded\"},\"request_id\":\"req_011EcritALaMainEnAttente\"}"
+   "sortie": {
+    "type": "result",
+    "subtype": "success",
+    "is_error": true,
+    "api_error_status": 529,
+    "result": "API Error: 529 Overloaded",
+    "num_turns": 1,
+    "terminal_reason": "api_error"
+   }
   }
  ]
 }

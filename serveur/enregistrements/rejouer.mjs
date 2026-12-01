@@ -51,3 +51,24 @@ export function rejouer(...noms) {
   };
   return Object.assign(faux, { appels, manquants });
 }
+
+/**
+ * Un lanceur `claude -p` (voir claude-cli.mjs) qui rejoue les enregistrements
+ * Haiku nommés : { scenario, reponses: [{ entreeContient, sortie }] }. La
+ * réponse sert au message qui contient `entreeContient` (le titre et l'auteur) ;
+ * `sortie` est l'objet JSON final de la CLI.
+ * @param {...string} noms fichiers haiku-*.json de serveur/enregistrements, sans « .json »
+ * @returns {((args: string[], entree: string) => Promise<object>) & { appels: { args: string[], entree: string }[] }}
+ */
+export function rejouerClaude(...noms) {
+  // Le dernier enregistrement nommé l'emporte.
+  const reponses = noms.flatMap((nom) => lireEnregistrement(nom).reponses).reverse();
+  const appels = [];
+  const faux = async (args, entree) => {
+    appels.push({ args, entree });
+    const r = reponses.find((x) => x.entreeContient === undefined || entree.includes(x.entreeContient));
+    if (!r) throw new Error(`Pas d'enregistrement Haiku pour « ${entree.split('\n')[0]} »`);
+    return structuredClone(r.sortie);
+  };
+  return Object.assign(faux, { appels });
+}

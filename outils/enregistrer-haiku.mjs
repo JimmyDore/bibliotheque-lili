@@ -1,23 +1,28 @@
 // Enregistre de vraies réponses de Claude Haiku pour les tests
 // (serveur/enregistrements/haiku-<scénario>.json). Les livres viennent des
 // enregistrements des sources (rien n'est redemandé à la BnF, Apple ou
-// Google) ; seule l'API Anthropic est appelée, pour des livres publics.
+// Google) ; seul `claude -p` est lancé, sur l'abonnement, pour des livres publics.
 //
-//   ANTHROPIC_API_KEY=… node --disable-warning=ExperimentalWarning outils/enregistrer-haiku.mjs [scénario…]
+//   CLAUDE_CODE_OAUTH_TOKEN=… node --disable-warning=ExperimentalWarning outils/enregistrer-haiku.mjs [scénario…]
 //
-// La clé ne part que dans l'en-tête x-api-key : les fichiers ne gardent que
-// l'adresse, le début du message (titre et auteur, pour rejouer la bonne
-// réponse) et la réponse. haiku-panne.json (erreur 529) reste écrit à la main.
+// Le jeton ne part que dans l'environnement de la CLI : les fichiers ne gardent
+// que le début du message (titre et auteur, pour rejouer la bonne réponse) et
+// la sortie JSON de la CLI, sans ses identifiants de session.
+// haiku-panne.json (erreur 529) reste écrit à la main.
 import { writeFileSync } from 'node:fs';
 import { ouvrirBase } from '../serveur/base.mjs';
 import { creerCatalogue } from '../serveur/catalogue/index.mjs';
 import { rangerLivres } from '../serveur/livres.mjs';
 import { creerEnrichisseur } from '../serveur/enrichissement.mjs';
 import { rejouer } from '../serveur/enregistrements/rejouer.mjs';
+import { creerClaude } from '../serveur/claude-cli.mjs';
 
 const DOSSIER = new URL('../serveur/enregistrements/', import.meta.url);
-const cleAnthropic = process.env.ANTHROPIC_API_KEY?.trim();
-if (!cleAnthropic) throw new Error('ANTHROPIC_API_KEY manque.');
+const jeton = process.env.CLAUDE_CODE_OAUTH_TOKEN?.trim();
+if (!jeton) throw new Error('CLAUDE_CODE_OAUTH_TOKEN manque.');
+const claude = creerClaude({ jeton });
+// Propres à un appel, sans intérêt pour les tests.
+const NON_GARDES = ['session_id', 'uuid'];
 
 // Chaque scénario : les enregistrements de sources à rejouer, la recherche
 // (comme dans les tests, avec une clé Google factice), les livres à envoyer à Haiku.
@@ -39,7 +44,7 @@ const SCENARIOS = {
 
 // Le début du message envoyé à Haiku (« Titre : …\nAuteur : …\n ») départage
 // les réponses rejouées.
-const debutMessage = (corps) => `${JSON.parse(corps).messages[0].content.split('\n').slice(0, 2).join('\n')}\n`;
+const debutMessage = (entree) => `${entree.split('\n').slice(0, 2).join('\n')}\n`;
 
 async function enregistrer(nom, { sources, chercher, livres }) {
   const db = ouvrirBase(':memory:');
@@ -53,20 +58,19 @@ async function enregistrer(nom, { sources, chercher, livres }) {
 
   const reponses = [];
   const echecs = [];
-  const fetchEnregistreur = async (url, init) => {
-    const res = await fetch(url, init);
-    const corps = await res.text();
-    if (!res.ok) echecs.push(`${res.status} ${corps}`);
-    reponses.push({ url: String(url), corpsContient: debutMessage(init.body), statut: res.status, type: res.headers.get('content-type') ?? 'application/json', corps });
-    return new Response(corps, { status: res.status, headers: res.headers });
+  const claudeEnregistreur = async (args, entree) => {
+    const sortie = await claude(args, entree);
+    for (const cle of NON_GARDES) delete sortie[cle];
+    reponses.push({ entreeContient: debutMessage(entree), sortie });
+    return sortie;
   };
-  const enrichisseur = creerEnrichisseur({ db, fetch: fetchEnregistreur, maintenant: () => new Date(), cleAnthropic, journal: (m) => echecs.push(m) });
+  const enrichisseur = creerEnrichisseur({ db, maintenant: () => new Date(), claude: claudeEnregistreur, journal: (m) => echecs.push(m) });
   enrichisseur.planifier(ids);
   await enrichisseur.fini();
   if (echecs.length) throw new Error(`${nom} : rien n'est écrit.\n${echecs.join('\n')}`);
 
   const contenu = JSON.stringify({ scenario: nom, enregistre_le: new Date().toISOString().slice(0, 10), reponses }, null, 1);
-  if (contenu.includes(cleAnthropic)) throw new Error('La clé Anthropic est dans l’enregistrement : rien n’est écrit.');
+  if (contenu.includes(jeton)) throw new Error('Le jeton Claude est dans l’enregistrement : rien n’est écrit.');
   writeFileSync(new URL(`${nom}.json`, DOSSIER), `${contenu}\n`);
   console.log(`${nom} : ${reponses.length} réponses de Haiku`);
 }
