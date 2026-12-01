@@ -127,6 +127,37 @@ test('une recherche sans résultat répond avec douceur et suggère le nom de l�
   assert.match(vide.message, /titre ou le nom d’un auteur/);
 });
 
+test('les livres de sa bibliothèque, inconnus compris, sortent en tête quand ils correspondent', async () => {
+  const { b, lili, chercher } = await bancAvec(['nympheas-noirs']);
+  const appeler = (chemin, init = {}) => b.requete(chemin, { cookie: lili.cookie, accept: 'application/json', ...init });
+  // Un livre que les sources ne connaissent pas, gardé par l'import.
+  const importe = await appeler('/api/import/lecture', {
+    method: 'PUT',
+    corps: { ligne: 'Les Nymphéas noirs de Giverny - Lise Moreau.mobi', titre: 'Les Nymphéas noirs de Giverny', auteur: 'Lise Moreau' },
+  });
+  assert.equal(importe.status, 200);
+  const inconnu = (await importe.json()).livre.id;
+  // Un livre connu des sources, mis dans Ma liste.
+  const roman = (await chercher({ q: 'nympheas noirs' })).livres.find((l) => l.titre === 'Nymphéas noirs');
+  assert.equal((await appeler(`/api/liste/${roman.id}`, { method: 'PUT' })).status, 200);
+
+  const { livres } = await chercher({ q: 'NYMPHEAS NOIRS' });
+  assert.deepEqual(new Set(livres.slice(0, 2).map((l) => l.id)), new Set([inconnu, roman.id]));
+  assert.equal(livres.filter((l) => l.id === roman.id).length, 1, 'pas de doublon');
+  const deLili = livres.find((l) => l.id === inconnu);
+  assert.equal(deLili.etat.lu.a_trier, true);
+
+  // Les sources en panne : sa bibliothèque répond quand même.
+  const seul = await chercher({ q: 'moreau giverny' });
+  assert.deepEqual(seul.livres.map((l) => l.id), [inconnu]);
+  assert.equal(seul.message, undefined);
+
+  // Un autre compte ne voit jamais la bibliothèque de Lili.
+  const paul = await b.compteConnecte('Paul');
+  const res = await b.requete('/api/chercher?q=moreau+giverny', { cookie: paul.cookie, accept: 'application/json' });
+  assert.deepEqual((await res.json()).livres, []);
+});
+
 test('sans clé Google, la recherche n’appelle jamais Google Books', async () => {
   const { chercher, sources } = await bancAvec(['nympheas-noirs'], { cleGoogle: null });
   const { livres } = await chercher({ q: 'nympheas noirs' });

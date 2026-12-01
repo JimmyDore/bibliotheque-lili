@@ -119,7 +119,7 @@ Le classement est dans la table `classements` et se lit par `classementDuLivre(d
 
 La fiche (`GET /api/livres/:id`) porte `resume` (réécrit, sinon d'origine), `resumeOrigine`, `resumeReecrit` et `classement`.
 
-Côté HTTP : `GET /api/chercher?q=…`, `?titre=…&auteur=…`, `?auteur=…` ; `GET /api/livres/:id` ; `GET /api/livres/:id/couverture` (téléchargée une fois et gardée en base, sinon dessinée).
+Côté HTTP : `GET /api/chercher?q=…` (les livres de sa bibliothèque qui correspondent, inconnus compris, sortent en tête : `deSaBibliotheque`), `?titre=…&auteur=…`, `?auteur=…` ; `GET /api/livres/:id` ; `GET /api/livres/:id/couverture` (téléchargée une fois et gardée en base, sinon dessinée).
 
 Chaque livre renvoyé (recherche, fiche, Ma liste, Déjà lus) porte `etat`, l'état du compte connecté : `{ liste: { statut, ajoute_le } | null, lu: { avis, mot, ajoute_le, a_trier } | null, reaction: "tente" | "pas-pour-moi" | null }`. `avecEtat(db, compteId, livres)` (serveur/etat-compte.mjs) le calcule pour une liste de livres en une requête ; une nouvelle notion du compte s'y ajoute comme une clé de plus. Côté front, `texteEtat(etat)` (app/etat.js) le dit en mots (« Déjà lu ✓ · ❤️ », « Dans ma liste · trouvé »).
 

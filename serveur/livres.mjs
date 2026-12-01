@@ -2,6 +2,7 @@
 // recomposée à partir de toutes ses éditions connues chaque fois qu'une
 // recherche en apporte de nouvelles.
 import { composerLivre, PROVENANCES } from './catalogue/index.mjs';
+import { normaliser } from './catalogue/texte.mjs';
 import { classementDuLivre } from './classements.mjs';
 import { enTransaction } from './lectures.mjs';
 
@@ -92,6 +93,28 @@ function rangerGroupe(db, { cle, editions }, quand) {
 export const SQL_LIVRE_CONNU = `EXISTS (SELECT 1 FROM editions WHERE editions.livre_id = livres.id AND editions.source != 'fichier')`;
 
 export const estConnu = (db, id) => Boolean(db.prepare(`SELECT ${SQL_LIVRE_CONNU} AS connu FROM livres WHERE id = ?`).get(id)?.connu);
+
+/**
+ * Les livres de la bibliothèque d'un compte (Déjà lus et Ma liste, livres
+ * inconnus compris) qui correspondent à une recherche : chaque mot cherché
+ * apparaît dans le titre, l'auteur ou la série, sans égard aux accents ni aux
+ * majuscules.
+ */
+export function deSaBibliotheque(db, compteId, demande) {
+  const mots = normaliser(demande).split(' ').filter(Boolean);
+  if (!mots.length) return [];
+  return db
+    .prepare(
+      `SELECT * FROM livres WHERE id IN (SELECT livre_id FROM lectures WHERE compte_id = ?
+                                       UNION SELECT livre_id FROM envies WHERE compte_id = ?)
+       ORDER BY titre`,
+    )
+    .all(compteId, compteId)
+    .filter((l) => {
+      const texte = ` ${normaliser([l.titre, l.auteur, l.serie].filter(Boolean).join(' '))} `;
+      return mots.every((m) => texte.includes(m));
+    });
+}
 
 /** La ligne d'un livre, ou undefined. */
 export const livreParId = (db, id) => db.prepare('SELECT * FROM livres WHERE id = ?').get(id);

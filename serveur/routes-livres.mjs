@@ -1,12 +1,13 @@
 // Routes de l'onglet Chercher et de la fiche livre.
-//   GET /api/chercher?q=…                 recherche libre (titre, auteur ou les deux)
+//   GET /api/chercher?q=…                 recherche libre (titre, auteur ou les deux) ; les livres
+//                                         de sa bibliothèque qui correspondent sortent en tête
 //   GET /api/chercher?titre=…&auteur=…    un livre précis (utilisé par l'import)
 //   GET /api/chercher?auteur=…            tout ce que les sources connaissent d'un auteur
 //   GET /api/livres/:id                   fiche
 // Chaque livre renvoyé porte `etat`, l'état du compte connecté (serveur/etat-compte.mjs).
 //   GET /api/livres/:id/couverture        image téléchargée une fois, ou couverture dessinée
 import { Hono } from 'hono';
-import { rangerLivres, resumeListe, fiche, livreParId, adressesCouverture, couvertureEnregistree, enregistrerCouverture } from './livres.mjs';
+import { rangerLivres, deSaBibliotheque, resumeListe, fiche, livreParId, adressesCouverture, couvertureEnregistree, enregistrerCouverture } from './livres.mjs';
 import { couvertureDessinee } from './couverture-dessinee.mjs';
 import { avecEtat } from './etat-compte.mjs';
 
@@ -32,10 +33,15 @@ export function routesChercher({ db, maintenant, catalogue, enrichisseur }) {
     else if (titre) trouve = await catalogue.chercher(titre);
     else return c.json({ q: '', livres: [], message: messageVide('') });
 
+    const compteId = c.get('compte').id;
     const ranges = rangerLivres(db, trouve.livres.slice(0, MAX_RESULTATS), maintenant);
     // Classement et résumé réécrit en tâche de fond : la réponse n'attend pas Haiku.
     enrichisseur.planifier(ranges.map((l) => l.id));
-    const livres = avecEtat(db, c.get('compte').id, ranges.map(resumeListe));
+    // Une recherche libre montre d'abord les livres de sa bibliothèque qui correspondent.
+    const siens = q ? deSaBibliotheque(db, compteId, q) : [];
+    const ids = new Set(siens.map((l) => l.id));
+    const tous = [...siens, ...ranges.filter((l) => !ids.has(l.id))];
+    const livres = avecEtat(db, compteId, tous.map(resumeListe));
     const reponse = { q: demande, livres, erreurs: trouve.erreurs };
     if (!livres.length) reponse.message = ['bnf', 'apple'].every((src) => trouve.erreurs.includes(src)) ? MESSAGE_PANNE : messageVide(demande);
     return c.json(reponse);
