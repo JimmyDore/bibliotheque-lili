@@ -15,18 +15,26 @@ export const cleEdition = (e) => cleLivre(e.titre, e.auteur);
  * couvertures de la plus récente à la plus ancienne, année de première parution.
  */
 export function composerLivre(editions) {
-  const gardees = editions.filter((e) => !e.ecartee);
+  // Les éditions « fichier » viennent d'un nom de fichier importé : elles ne
+  // servent qu'en dernier recours (livre inconnu, série que les sources taisent).
+  const sources = editions.filter((e) => e.source !== 'fichier');
+  const fichiers = editions.filter((e) => e.source === 'fichier');
+  const gardees = sources.filter((e) => !e.ecartee);
   // Le titre et l'auteur viennent de la BnF quand elle connaît le livre, même
   // par une édition écartée : sa typographie est la plus soignée.
   const tri = (a, b) =>
     ORDRE_SOURCES.indexOf(a.source) - ORDRE_SOURCES.indexOf(b.source) ||
     Number(Boolean(a.ecartee)) - Number(Boolean(b.ecartee)) ||
     (a.annee ?? 9999) - (b.annee ?? 9999);
-  const reference = [...editions].sort(tri)[0];
-  const decoupe = decouperTitre(reference.titre);
-  // La série notée par la BnF d'abord, puis celle qu'un titre porte (« Hamish Macbeth 29 - … »).
+  const reference = [...sources].sort(tri)[0] ?? fichiers[0];
+  // Le titre d'un nom de fichier est déjà décodé (serveur/noms-de-fichiers.mjs).
+  const decoupe = reference.source === 'fichier' ? { titre: reference.titre, serie: null } : decouperTitre(reference.titre);
+  // La série notée par la BnF d'abord, puis celle qu'un titre porte (« Hamish Macbeth 29 - … »),
+  // puis celle du nom de fichier.
   const serie =
-    editions.find((e) => e.serie) ?? (decoupe.serie ? decoupe : editions.map((e) => decouperTitre(e.titre)).find((d) => d.serie));
+    sources.find((e) => e.serie) ??
+    (decoupe.serie ? decoupe : sources.map((e) => decouperTitre(e.titre)).find((d) => d.serie)) ??
+    fichiers.find((e) => e.serie);
   const annees = editions.map((e) => e.annee).filter((a) => a && a > 1400);
   const resumes = editions
     .map((e) => ({ texte: nettoyerResume(e.resume), source: e.source }))
@@ -39,7 +47,7 @@ export function composerLivre(editions) {
     .filter(Boolean);
   return {
     cle: cleEdition(reference),
-    titre: titrePrincipal(decoupe.titre) || decoupe.titre,
+    titre: reference.source === 'fichier' ? decoupe.titre : titrePrincipal(decoupe.titre) || decoupe.titre,
     auteur: reference.auteur,
     auteurBnf: editions.find((e) => e.auteurBnf)?.auteurBnf ?? null,
     serie: serie?.serie ?? null,

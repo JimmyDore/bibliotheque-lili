@@ -12,6 +12,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { creerCatalogue } from '../serveur/catalogue/index.mjs';
 import { sansCle } from '../serveur/enregistrements/rejouer.mjs';
+import { decoderLignes } from '../serveur/noms-de-fichiers.mjs';
+import { chercherPourImport } from '../serveur/import.mjs';
 
 const DOSSIER = new URL('../serveur/enregistrements/', import.meta.url);
 const cleGoogle = process.env.GOOGLE_BOOKS_KEY?.trim() || null;
@@ -19,6 +21,25 @@ const cleGoogle = process.env.GOOGLE_BOOKS_KEY?.trim() || null;
 const couvertures = async (c, recherche) => {
   const { livres } = await c.chercher(recherche);
   for (const { livre } of livres.slice(0, 2)) await c.telechargerCouverture(livre.couvertures);
+};
+
+// Une douzaine de noms de fichiers publics (jamais la liste de Lili), cherchés comme l'import.
+const FICHIERS_IMPORT = [
+  "affaire Paola, L' - Donna Leon.mobi",
+  'Commissaire Dupin T11 _ Les fantomes du Finistere - Jean-Luc Bannalec.mobi',
+  'Enquetes en Bretagne - 03 - Meurtres a la Brasserie Celtique - Alex Nicol.mobi',
+  'Death Club (La serie de thrillers Warriors t. 9) (French Edition) - Ty Patterson.mobi',
+  'Code Mortel (Un thriller FBI Remi Laurent - Livre 1) (French Edition) - Ava Strong.azw3',
+  'Carantec a corps perdu - Jean-Louis Kerguillec.mobi',
+  'Harry Hole 03 Rouge-Gorge - Nesbo,Jo.mobi',
+  'Bras de fer - Beaton M.C_.mobi',
+  'Hamish Macbeth T22 _ Coup de balai - M. C. Beaton & M.C. Beaton.mobi',
+  "enquetes de l'inspectrice Josie Quinn T3 _ La tombe de sa mere, Les - Lisa Regan.mobi",
+  // Une coquille dans l'auteur : introuvable, puis corrigée à la main.
+  'Meurtres a la Brasserie Celtique - Aklex Nicol.mobi',
+];
+const importer = async (c) => {
+  for (const livre of decoderLignes(FICHIERS_IMPORT)) await chercherPourImport(c, livre);
 };
 
 const SCENARIOS = {
@@ -36,6 +57,7 @@ const SCENARIOS = {
   'auteur-dk-hood': (c) => c.catalogueAuteur('D.K. Hood'),
   'livre-l-elu-romain-gary': (c) => c.chercherLivre({ titre: "L'elu", auteur: 'Romain Gary' }),
   'auteur-mc-beaton': (c) => c.catalogueAuteur('M.C. Beaton'),
+  'import-fichiers': importer,
   'couvertures-d-autres-printemps': { images: true, jouer: (c) => couvertures(c, "d'autres printemps") },
   'couvertures-elea-voyage': { images: true, jouer: (c) => couvertures(c, 'elea voyage') },
 };
