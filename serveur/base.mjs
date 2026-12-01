@@ -157,6 +157,16 @@ CREATE TABLE IF NOT EXISTS amorces (
   auteur    TEXT    NOT NULL,
   PRIMARY KEY (compte_id, auteur)
 );
+
+-- Lignes importées par un compte depuis ses noms de fichiers (serveur/import.mjs) :
+-- une relance ne refait pas une ligne déjà importée.
+CREATE TABLE IF NOT EXISTS imports (
+  compte_id  INTEGER NOT NULL REFERENCES comptes(id) ON DELETE CASCADE,
+  ligne      TEXT    NOT NULL,
+  livre_id   INTEGER NOT NULL REFERENCES livres(id) ON DELETE CASCADE,
+  importe_le TEXT    NOT NULL,
+  PRIMARY KEY (compte_id, ligne)
+);
 `;
 
 /** @param {string} chemin fichier de la base, ou ':memory:' pour les tests */

@@ -22,9 +22,16 @@ SESSION_SECRET=dev COOKIE_SECURE=false npm start   # http://localhost:8787
 # Carte cadeau (Chrome et Poppler : brew install poppler) :
 npm run carte                              # demande le code ou l'URL /c/<code>, sans l'afficher
 pbpaste | npm run carte -- --sortie <dossier>
+
+# Import des lectures depuis les noms de fichiers Kindle (fichier hors du repo) :
+npm run import -- ~/Documents/bibliotheque-lili-donnees/fichiers.txt                  # production
+npm run import -- <fichier> --url http://localhost:8787                              # instance locale
+npm run import -- <fichier> --sans-revue                                             # aucune question
 ```
 
 La carte sort par défaut dans `~/Documents/bibliotheque-lili-donnees/carte/`, jamais dans le repo : un PDF A6 recto-verso, une feuille A4 avec traits de coupe (imprimer en taille réelle, recto-verso bord long) et deux aperçus PNG. Le QR code de chaque PDF est relu après coup ; s'il ne redonne pas l'URL, la commande échoue.
+
+L'import demande le code du compte (ou l'URL `/c/<code>`) sans l'afficher, ou le lit dans `CODE_COMPTE`. Une ligne par livre : nom de fichier, « Titre - Auteur » ou titre seul. Chaque livre trouvé à coup sûr est importé aussitôt ; à la fin, chaque ligne douteuse ou introuvable se règle par un numéro de candidat, `i` (garder comme livre inconnu), `c` (corriger en « Titre - Auteur ») ou `p` (passer). Toutes les lectures arrivent « à trier », sans avis. La commande se relance sans risque : les lignes déjà importées sont sautées, les lignes passées ou dont une source n'a pas répondu sont reprises. Compter une vingtaine de minutes pour 450 livres (Apple : 20 appels par minute).
 
 Variables : `SESSION_SECRET` (obligatoire), `DATA_DIR` (défaut `./donnees`, ignoré par Git), `APP_URL` (base des liens affichés par `compte`), `GOOGLE_BOOKS_KEY` (facultative : sans elle, la recherche se passe de Google Books), `ANTHROPIC_API_KEY` (facultative : sans elle, les livres gardent le classement de secours et le résumé d'origine), `PORT`, `HOST`, `COOKIE_SECURE=false` en local seulement.
 
@@ -60,6 +67,10 @@ serveur/   Node + Hono + node:sqlite
   tirage.mjs     tirage des suggestions du jour (diversité, une place sur dix, plafonds)
   reactions.mjs  « Ça me tente » et « Pas pour moi »
   routes-suggestions.mjs  /api/suggestions
+
+  noms-de-fichiers.mjs  décodage des noms de fichiers Kindle (titre, auteur, série, tome)
+  import.mjs     import d'une ligne : recherche, confiance, livre inconnu, lecture « à trier »
+  routes-import.mjs  /api/import (appelées par la commande d'import)
   enregistrements/  vraies réponses des sources, rejouées par les tests
   sw.mjs         sw.js servi précédé de sa version et de la liste de l'interface
   banc.mjs       banc de test partagé (serveur en mémoire)
@@ -77,6 +88,7 @@ outils/    commandes locales jamais déployées
   carte/         carte cadeau à imprimer (gabarit HTML pur + commande Chrome/pdftoppm)
   enregistrer-sources.mjs  enregistre les vraies réponses des sources pour les tests
   enregistrer-haiku.mjs    enregistre les vraies réponses de Claude Haiku pour les tests
+  importer.mjs   la commande `npm run import` (ne parle qu'à l'API)
 ```
 
 ### Ajouter des routes
@@ -123,9 +135,22 @@ Le **profil** (`profilDuCompte`, serveur/profil.mjs) vient des lectures : un aut
 
 Le **score** (serveur/score.mjs) somme les critères de `CRITERES` (auteur 0,25, proche 0,15, sous-genre 0,15, nouveauté 0,07, chats 0,05, popularité 0,03). La raison vient du critère qui pèse le plus et qui a quelque chose à dire. Un critère : `{ nom, poids, valeur(livre, profil, ctx), raison(livre, detail, ctx), plafond? }` ; `plafond` limite le nombre de livres que ce critère domine dans une série de 3.
 
-Le **tirage** (serveur/tirage.mjs) enregistre chaque suggestion (`suggestions` : compte, jour de Paris, rang, livre, critère, raison). Exclus : livres lus, dans Ma liste, écartés par « Pas pour moi », inconnus (sans édition). Dans une série : un auteur une seule fois, les sous-genres alternent selon les proportions du profil ; une place sur dix (sur toutes les suggestions du compte) va à un auteur jamais lu (raison « Une découverte »). Un livre suggéré ces 30 derniers jours passe après les autres.
+Le **tirage** (serveur/tirage.mjs) enregistre chaque suggestion (`suggestions` : compte, jour de Paris, rang, livre, critère, raison). Exclus : livres lus, dans Ma liste, écartés par « Pas pour moi », inconnus (sans autre édition que celle du nom de fichier, `SQL_LIVRE_CONNU`). Dans une série : un auteur une seule fois, les sous-genres alternent selon les proportions du profil ; une place sur dix (sur toutes les suggestions du compte) va à un auteur jamais lu (raison « Une découverte »). Un livre suggéré ces 30 derniers jours passe après les autres.
 
 Côté HTTP : `GET /api/suggestions` (les 3 du jour, tirées au premier appel ; un livre écarté en disparaît), `POST /api/suggestions/encore` (3 de plus), `PUT /api/suggestions/:id/reaction` avec `{ "reaction": "tente" | "pas-pour-moi" }`. Chaque suggestion porte `raison`, `critere`, `rang`, `resume` (court) et `etat`, qui a gagné la clé `reaction`.
+
+### Import, livres inconnus et séries
+
+La commande `npm run import` n'appelle que trois routes, qui sont son seam de test :
+- `POST /api/import/decoder { lignes }` : titre, auteur, série et tome de chaque ligne (`serveur/noms-de-fichiers.mjs`), avec `importe` (id du livre si la ligne est déjà importée par ce compte). Sur une liste, les graphies d'un auteur et d'une série sont harmonisées.
+- `POST /api/import/chercher { titre, auteur, serie, tome }` : `{ confiance, livre, candidats, erreurs }`. `confiance` vaut `sure` (un seul livre de même titre et auteur, de même tome s'il en a un), `douteuse`, `introuvable` (aucune source ne le connaît) ou `indisponible` (rien trouvé et une source n'a pas répondu, quota Google compris : à retenter).
+- `PUT /api/import/lecture { ligne, livreId?, titre, auteur, serie, tome }` : lecture « à trier » sur le livre choisi, ou, sans `livreId`, sur un **livre inconnu** fait du nom de fichier. Une ligne déjà importée par le compte n'est pas refaite (table `imports`).
+
+Le nom de fichier devient une édition de `source = 'fichier'` (titre, auteur, série et tome du nom ; `ref` = la ligne). `composerLivre` ne s'en sert qu'en dernier recours : titre et auteur d'un livre inconnu, série et tome quand aucune source n'en donne. Un livre **inconnu** n'a que des éditions « fichier » : `estConnu(db, id)` et la condition SQL `SQL_LIVRE_CONNU` (serveur/livres.mjs) le disent, et la fiche porte `connu`. Les suggestions écartent les livres inconnus (`candidatsDuCompte`, serveur/reserve.mjs). Si une source trouve plus tard le même titre et auteur, il rejoint le même livre (même clé) et devient connu.
+
+Séries : `livres.serie` et `livres.tome` viennent des sources d'abord, du nom de fichier sinon. Une série se reconnaît à `normaliser(nom)` + `cleAuteur(auteur)` ; les sources et les noms de fichiers ne l'écrivent pas pareil (« Une enquête du commissaire Dupin » à la BnF, « Commissaire Dupin » dans le fichier) : le rapprochement est à faire avec les séries (ticket 09), à partir des éditions « fichier » qui gardent la série du nom.
+
+Google Books : le catalogue compte ses appels sur 24 h glissantes (`quotaGoogle`, 1 000 par défaut) ; au-delà, Google est sauté et noté dans `erreurs`.
 
 ### PWA et hors connexion
 

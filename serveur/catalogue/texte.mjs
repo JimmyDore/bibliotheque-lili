@@ -97,7 +97,8 @@ const part = (q, t) => (t.length ? q.filter((m) => t.includes(m)).length / t.len
 /** Le titre correspond assez : tous les mots demandés y sont, et ils en font au moins la moitié. */
 export function titreCorrespond(demande, titre) {
   const q = jetons(demande);
-  const t = jetons(titrePrincipal(titre));
+  // « Hamish Macbeth 22 - Coup de balai » : le titre est après la série.
+  const t = jetons(titrePrincipal(decouperTitre(titre).titre));
   return q.length > 0 && inclus(q, t) && part(q, t) >= 0.5;
 }
 
