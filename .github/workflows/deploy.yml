@@ -45,16 +45,18 @@ jobs:
           SESSION_SECRET: ${{ secrets.SESSION_SECRET }}
           GOOGLE_BOOKS_KEY: ${{ secrets.GOOGLE_BOOKS_KEY }}
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          HUB_PING_TOKEN: ${{ secrets.HUB_PING_TOKEN }}
         run: |
           if [ -z "$SESSION_SECRET" ]; then
             echo "::error title=SESSION_SECRET manquant::Le secret SESSION_SECRET est vide ou absent (Settings > Secrets and variables > Actions)."
             exit 1
           fi
-          # Facultatives : sans elles, l'app se passe de Google Books ou de Haiku (abonnement Claude).
-          for name in GOOGLE_BOOKS_KEY CLAUDE_CODE_OAUTH_TOKEN; do
+          # Facultatives : sans elles, l'app se passe de Google Books, de Haiku (abonnement Claude)
+          # ou du suivi de la collecte nocturne par le Hub.
+          for name in GOOGLE_BOOKS_KEY CLAUDE_CODE_OAUTH_TOKEN HUB_PING_TOKEN; do
             [ -n "${!name:-}" ] || echo "::warning title=$name absent::L'app tournera sans $name."
           done
-          for name in SESSION_SECRET GOOGLE_BOOKS_KEY CLAUDE_CODE_OAUTH_TOKEN; do
+          for name in SESSION_SECRET GOOGLE_BOOKS_KEY CLAUDE_CODE_OAUTH_TOKEN HUB_PING_TOKEN; do
             value="${!name:-}"
             # Écrit entre apostrophes dans .env (format env_file de Compose) :
             # antislash et retour à la ligne ne survivent pas à ce format.
@@ -94,6 +96,7 @@ jobs:
           SESSION_SECRET: ${{ secrets.SESSION_SECRET }}
           GOOGLE_BOOKS_KEY: ${{ secrets.GOOGLE_BOOKS_KEY }}
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          HUB_PING_TOKEN: ${{ secrets.HUB_PING_TOKEN }}
         run: |
           umask 077
           f="$RUNNER_TEMP/library.env"
@@ -101,7 +104,7 @@ jobs:
           q="'"
           bq="\\'"
           : > "$f"
-          for name in SESSION_SECRET GOOGLE_BOOKS_KEY CLAUDE_CODE_OAUTH_TOKEN; do
+          for name in SESSION_SECRET GOOGLE_BOOKS_KEY CLAUDE_CODE_OAUTH_TOKEN HUB_PING_TOKEN; do
             value="${!name}"
             [ -n "$value" ] || continue
             printf "%s='%s'\n" "$name" "${value//"$q"/"$bq"}" >> "$f"

@@ -17,6 +17,7 @@ npm run compte -- liste
 npm run compte -- regenerer <id>           # nouveau code, l'ancien et ses cookies sont coupés
 npm run compte -- amorce <id> "Donna Leon" "M.C. Beaton"   # auteurs de départ d'un compte sans lectures
 npm run collecte                           # une tranche de collecte de la réserve (--max <n>, --forcer)
+npm run collecte -- --nuit                 # le passage de la nuit tout de suite (300 requêtes au plus), signalé au Hub
 SESSION_SECRET=dev COOKIE_SECURE=false npm start   # http://localhost:8787
 
 # Carte cadeau (Chrome et Poppler : brew install poppler) :
@@ -33,7 +34,7 @@ La carte sort par défaut dans `~/Documents/bibliotheque-lili-donnees/carte/`, j
 
 L'import demande le code du compte (ou l'URL `/c/<code>`) sans l'afficher, ou le lit dans `CODE_COMPTE`. Une ligne par livre : nom de fichier, « Titre - Auteur » ou titre seul. Chaque livre trouvé à coup sûr est importé aussitôt ; à la fin, chaque ligne douteuse ou introuvable se règle par un numéro de candidat, `i` (garder comme livre inconnu), `c` (corriger en « Titre - Auteur ») ou `p` (passer). Toutes les lectures arrivent « à trier », sans avis. La commande se relance sans risque : les lignes déjà importées sont sautées, les lignes passées ou dont une source n'a pas répondu sont reprises. Compter une vingtaine de minutes pour 450 livres (Apple : 20 appels par minute).
 
-Variables : `SESSION_SECRET` (obligatoire), `DATA_DIR` (défaut `./donnees`, ignoré par Git), `APP_URL` (base des liens affichés par `compte`), `GOOGLE_BOOKS_KEY` (facultative : sans elle, la recherche se passe de Google Books), `CLAUDE_CODE_OAUTH_TOKEN` (facultatif : le jeton de l'abonnement Claude, créé par `claude setup-token`, pour Haiku par `claude -p` ; sans lui, les livres gardent le classement de secours et le résumé d'origine), `COLLECTE_HEURE` (heure de Paris de la collecte nocturne, défaut `03:30`), `PORT`, `HOST`, `COOKIE_SECURE=false` en local seulement.
+Variables : `SESSION_SECRET` (obligatoire), `DATA_DIR` (défaut `./donnees`, ignoré par Git), `APP_URL` (base des liens affichés par `compte`), `GOOGLE_BOOKS_KEY` (facultative : sans elle, la recherche se passe de Google Books), `CLAUDE_CODE_OAUTH_TOKEN` (facultatif : le jeton de l'abonnement Claude, créé par `claude setup-token`, pour Haiku par `claude -p` ; sans lui, les livres gardent le classement de secours et le résumé d'origine), `COLLECTE_HEURE` (heure de Paris de la collecte nocturne, défaut `03:30`), `HUB_PING_TOKEN` (facultatif : le jeton de ping du Hub, prévenu de chaque collecte nocturne ; `HUB_URL` pour une autre adresse), `PORT`, `HOST`, `COOKIE_SECURE=false` en local seulement.
 
 ## Production
 
@@ -70,6 +71,7 @@ serveur/   Node + Hono + node:sqlite
   reserve.mjs    réserve des suggestions, et les candidats d'un compte (exclusions)
   collecte.mjs   collecte de la réserve par familles de requêtes, par tranches
   collecte-nocturne.mjs  la collecte de chaque nuit, à heure fixe (heure de Paris)
+  signal-hub.mjs le ping au Hub de Jimmy (début, puis code de sortie), comme hub-run
   collecte-commande.mjs  la commande `npm run collecte`
   profil.mjs     profil d'un compte : poids des auteurs, sous-genres, auteurs proches, amorce
   score.mjs      critères pondérés du score et raison du critère dominant
@@ -159,7 +161,7 @@ La **collecte** (`creerCollecte`, serveur/collecte.mjs) remplit la table `reserv
 
 Les requêtes BnF sont incrémentales : `depuis` est la veille de la dernière fois que la demande a été faite (six mois la première fois). `creerApp({ famillesCollecte: ['auteurs-lus'] })` restreint les familles (tests). Une tranche fait au plus `max` demandes (20 par défaut) ; une demande faite il y a moins de 7 jours attend (sauf `forcer`). Ce qui revient passe par `rangerLivres`, `enrichisseur.planifier` puis la réserve. Si une source échoue, la tranche s'arrête et la demande sera reprise. Le déclencheur est `app.collecte(options)`, qui rend un bilan `{ faites, nouveaux, restantes, arret }` ; la commande `npm run collecte` et les tests l'appellent.
 
-La **collecte nocturne** (`app.collecteNocturne.passer()`, serveur/collecte-nocturne.mjs) enchaîne les tranches chaque nuit à `heureCollecte` (heure de Paris, été comme hiver), jusqu'à 300 requêtes, ce qui laisse de la marge sous le quota Google. Elle ne passe qu'une fois par nuit (la nuit faite est notée dans la table `taches`) et rattrape une nuit manquée au démarrage s'il fait encore nuit (avant 7 h). `serveur/index.mjs` l'appelle chaque minute ; `creerApp` ne démarre aucune minuterie, et les tests appellent `passer()` en réglant l'horloge. La BnF ou Apple en panne arrête la nuit, et la suivante reprend où elle s’était arrêtée ; sans Google (pas de clé, panne ou quota sur 24 h atteint), la collecte continue avec la BnF et Apple.
+La **collecte nocturne** (`app.collecteNocturne.passer()`, serveur/collecte-nocturne.mjs) enchaîne les tranches chaque nuit à `heureCollecte` (heure de Paris, été comme hiver), jusqu'à 300 requêtes, ce qui laisse de la marge sous le quota Google. Elle ne passe qu'une fois par nuit (la nuit faite est notée dans la table `taches`) et rattrape une nuit manquée au démarrage s'il fait encore nuit (avant 7 h). `serveur/index.mjs` l'appelle chaque minute ; `creerApp` ne démarre aucune minuterie, et les tests appellent `passer()` en réglant l'horloge. Chaque nuit est signalée au Hub (`library-collecte`, `serveur/signal-hub.mjs`) : un ping au début, puis 0 si elle est faite, 1 si une source l'arrête, 2 sur une exception ; un ping raté ne gêne jamais la collecte. `passer({ aLaMain: true })` (`npm run collecte -- --nuit`) lance le passage tout de suite, sans compter la nuit comme faite. La BnF ou Apple en panne arrête la nuit, et la suivante reprend où elle s’était arrêtée ; sans Google (pas de clé, panne ou quota sur 24 h atteint), la collecte continue avec la BnF et Apple.
 
 Dans la réserve, l'année d'un livre est celle de sa première parution : un tome ne peut pas être paru après le tome suivant de sa série (les rééditions numériques d'Apple ne passent pas pour des nouveautés). Une **nouveauté** a paru dans les 18 derniers mois : la date de première parution est la plus ancienne de toutes les éditions, au jour près quand Apple ou Google la donnent (`infos.date`), au 1er janvier pour une année seule. Un livre connu par une édition de poche (Points, 10/18, Charleston poche, J’ai lu…) n’est une nouveauté que si une édition grand format le confirme.
 

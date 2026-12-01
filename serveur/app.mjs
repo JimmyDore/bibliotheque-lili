@@ -24,6 +24,7 @@ import { routesTri } from './routes-tri.mjs';
 import { creerEnrichisseur } from './enrichissement.mjs';
 import { creerCollecte, FAMILLES } from './collecte.mjs';
 import { creerCollecteNocturne } from './collecte-nocturne.mjs';
+import { URL_HUB } from './signal-hub.mjs';
 import { routesSuggestions } from './routes-suggestions.mjs';
 import { scriptServiceWorker } from './sw.mjs';
 
@@ -74,6 +75,8 @@ const EXTENSIONS_SERVIES = new Set(Object.keys(TYPES));
  * @param {Function} [options.claude] lanceur de `claude -p` (claude-cli.mjs) ; sans lui, Haiku n'est pas appelé
  * @param {(message: string) => void} [options.journal] où noter les incidents des tâches de fond
  * @param {string} [options.heureCollecte] heure de Paris (HH:MM) de la collecte nocturne
+ * @param {string} [options.urlHub] adresse du Hub de Jimmy, prévenu de chaque collecte nocturne
+ * @param {string | null} [options.jetonHub] jeton de ping du Hub (HUB_PING_TOKEN) ; sans lui, aucun ping
  * @param {string[]} [options.famillesCollecte] noms des familles de requêtes de la collecte (toutes par défaut)
  * @param {object} [options.autres] toute autre option (config…)
  *   est transmise telle quelle aux modules de routes dans `deps`
@@ -92,6 +95,8 @@ export function creerApp({
   claude = null,
   journal = (m) => console.warn(m),
   heureCollecte = '03:30',
+  urlHub = URL_HUB,
+  jetonHub = null,
   famillesCollecte,
   ...autres
 }) {
@@ -119,7 +124,14 @@ export function creerApp({
   app.collecte = (options) => deps.collecte.lancer(options);
   // Collecte nocturne (serveur/collecte-nocturne.mjs) : serveur/index.mjs
   // appelle `passer()` chaque minute ; l'app ne démarre aucune minuterie.
-  app.collecteNocturne = creerCollecteNocturne({ db, collecte: app.collecte, maintenant, heure: heureCollecte, journal });
+  app.collecteNocturne = creerCollecteNocturne({
+    db,
+    collecte: app.collecte,
+    maintenant,
+    heure: heureCollecte,
+    hub: { url: urlHub, jeton: jetonHub, fetch },
+    journal,
+  });
   const echecsConnexion = creerLimiteurEchecs({
     max: MAX_ECHECS_CONNEXION,
     fenetreMs: FENETRE_ECHECS_MS,

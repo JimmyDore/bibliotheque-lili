@@ -7,7 +7,7 @@
 # ravetycoon, qui expose déjà les alias `web` et `api`.
 #
 # `.env` (non versionné, mode 600) est écrit par la CI : SESSION_SECRET,
-# GOOGLE_BOOKS_KEY et CLAUDE_CODE_OAUTH_TOKEN. La base SQLite (couvertures comprises)
+# GOOGLE_BOOKS_KEY, CLAUDE_CODE_OAUTH_TOKEN et HUB_PING_TOKEN. La base SQLite (couvertures comprises)
 # vit sur l'hôte dans /root/library-data, propriété de l'uid 1000.
 services:
   library-web:

@@ -6,6 +6,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { ouvrirBase, FICHIER_BASE } from './base.mjs';
 import { creerClaude } from './claude-cli.mjs';
+import { URL_HUB } from './signal-hub.mjs';
 
 /** L'adresse publique de l'app : liens de connexion, carte cadeau, import. */
 export const URL_PRODUCTION = 'https://library.jimmydore.fr';
@@ -27,6 +28,10 @@ export function lireConfig(env = process.env) {
     jetonClaude: texte(env.CLAUDE_CODE_OAUTH_TOKEN),
     // Heure de Paris de la collecte nocturne de la réserve.
     heureCollecte: texte(env.COLLECTE_HEURE) ?? '03:30',
+    // Le Hub de Jimmy, prévenu de chaque collecte nocturne (tâche
+    // library-collecte). Sans jeton, aucun ping.
+    jetonHub: texte(env.HUB_PING_TOKEN),
+    urlHub: texte(env.HUB_URL) ?? URL_HUB,
     // Base des liens affichés par `npm run compte`.
     urlApp: texte(env.APP_URL) ?? URL_PRODUCTION,
     port: Number(env.PORT ?? 8787),

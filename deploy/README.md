@@ -10,9 +10,10 @@ Chaque push sur `main` lance `.github/workflows/deploy.yml` :
 1. **test** : `npm ci` puis `npm test` sur Node 24. Le test de la carte cadeau
    se saute tout seul sans Chrome ou Poppler.
 2. **deploy** (si les tests passent) :
-   - vérifie que `SESSION_SECRET` est présent. `GOOGLE_BOOKS_KEY` et
-     `CLAUDE_CODE_OAUTH_TOKEN` sont facultatifs : sans eux, l'app se passe de
-     Google Books ou de Haiku, et la CI le signale par un avertissement ;
+   - vérifie que `SESSION_SECRET` est présent. `GOOGLE_BOOKS_KEY`,
+     `CLAUDE_CODE_OAUTH_TOKEN` et `HUB_PING_TOKEN` sont facultatifs : sans eux,
+     l'app se passe de Google Books, de Haiku ou du suivi par le Hub, et la CI
+     le signale par un avertissement ;
    - refuse une valeur avec un antislash ou un retour à la ligne ;
    - se connecte en SSH à `root@77.42.23.215` avec la clé `DEPLOY_SSH_KEY` ;
    - envoie le code par `rsync --delete` dans `/root/library`. Le serveur ne
@@ -33,6 +34,26 @@ RaveTycoon, `deploy/Caddyfile`) le trouve par son nom. L'image (Debian slim)
 contient Claude Code, installé par le dépôt apt signé d'Anthropic ; reconstruire
 l'image prend sa dernière version. La collecte nocturne de
 la réserve tourne dans le conteneur, à 03:30 heure de Paris (`COLLECTE_HEURE`).
+
+## Suivi par le Hub
+
+Le Hub (hub.jimmydore.fr, repo `ai-automated-tasks`) suit trois choses :
+
+- `site-library` : le site répond, toutes les 10 minutes ;
+- `library-backup` : la sauvegarde de 06:00 UTC, par `hub-run` ;
+- `library-collecte` : la collecte nocturne de 03:30 heure de Paris. Ce n'est
+  pas un cron : l'app pingue elle-même `POST /api/ping/library-collecte/start`
+  au début de la nuit, puis `/0` (nuit faite), `/1` (une source l'a arrêtée)
+  ou `/2` (exception), avec un bilan chiffré sans nom d'auteur
+  (`serveur/signal-hub.mjs`). Le jeton est `HUB_PING_TOKEN`, le même que
+  `/root/.hub-ping-token` sur le serveur. Sans lui, rien ne part. Un ping
+  raté ne gêne jamais la collecte : il est noté dans les logs du conteneur.
+
+Le Hub alerte (Slack et push) sur un code autre que 0, et sa tâche `late-crons`
+alerte si aucune nuit ne s'est montrée 3 h après 03:30.
+
+Lancer le passage de la nuit à la main, signalé au Hub comme une vraie nuit :
+`ssh hetzner docker exec library-web npm run collecte -- --nuit`.
 
 Pour redéployer sans nouveau commit : `gh workflow run deploy.yml -R JimmyDore/bibliotheque-lili`.
 
@@ -62,6 +83,7 @@ L'import des lectures se lance depuis le Mac, contre la production :
 | `CLAUDE_CODE_OAUTH_TOKEN` | jeton de l'abonnement Claude (`claude setup-token`), le même que le hub : Haiku (classement, résumés) passe par `claude -p` dans le conteneur, sur l'abonnement et sans clé d'API |
 | `R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | sauvegardes Cloudflare R2 (copiés depuis le serveur) |
 | `SLACK_WEBHOOK_URL` | alerte Slack en cas d'échec de sauvegarde |
+| `HUB_PING_TOKEN` | jeton de ping du Hub, copie de `/root/.hub-ping-token` : la collecte nocturne signale chaque nuit à la tâche `library-collecte` |
 
 Pour changer une clé sans qu'elle s'affiche : `gh secret set NOM -R JimmyDore/bibliotheque-lili`,
 puis redéployer.
@@ -108,5 +130,5 @@ docker compose start
   couvertures, lectures). Jamais dans Git.
 - `/root/.library-backup.env`, `/etc/cron.d/library-backup` : écrits par la CI.
 - La route Caddy, dans le repo RaveTycoon.
-- Le suivi du site et de la sauvegarde, dans le Hub (`ai-automated-tasks`).
+- Le suivi du site, de la sauvegarde et de la collecte nocturne, dans le Hub (`ai-automated-tasks`).
 - La liste des livres de Lili et la clé Google : `~/Documents/bibliotheque-lili-donnees/`, sur le Mac.

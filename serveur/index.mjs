@@ -14,6 +14,8 @@ const app = creerApp({
   cleGoogle: config.cleGoogle,
   claude: claudeDepuis(config),
   heureCollecte: config.heureCollecte,
+  urlHub: config.urlHub,
+  jetonHub: config.jetonHub,
 });
 
 // Tâches planifiées : un passage par minute, aligné sur le début de la

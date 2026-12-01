@@ -3,18 +3,20 @@
 //   npm run collecte                 # une tranche (20 requêtes au plus)
 //   npm run collecte -- --max 50     # une tranche plus grosse
 //   npm run collecte -- --forcer     # refait aussi les requêtes de la semaine
+//   npm run collecte -- --nuit       # le passage de la nuit, tout de suite : jusqu'à
+//                                    # 300 requêtes, signalé au Hub (library-collecte)
 //
 // En production : ssh hetzner docker exec library-web npm run collecte
 // Même base et mêmes clés que le serveur (DATA_DIR, GOOGLE_BOOKS_KEY,
-// CLAUDE_CODE_OAUTH_TOKEN). La commande attend la fin de l'enrichissement par Haiku.
+// CLAUDE_CODE_OAUTH_TOKEN, HUB_PING_TOKEN). La commande attend la fin de l'enrichissement par Haiku.
 import { parseArgs } from 'node:util';
 import { lireConfig, ouvrirDonnees, claudeDepuis } from './config.mjs';
 import { creerApp } from './app.mjs';
 
-const { values } = parseArgs({ options: { max: { type: 'string' }, forcer: { type: 'boolean', default: false } } });
+const { values } = parseArgs({ options: { max: { type: 'string' }, forcer: { type: 'boolean', default: false }, nuit: { type: 'boolean', default: false } } });
 const max = values.max === undefined ? undefined : Number(values.max);
 if (max !== undefined && !(Number.isInteger(max) && max > 0)) {
-  console.error('Usage : npm run collecte -- [--max <nombre>] [--forcer]');
+  console.error('Usage : npm run collecte -- [--max <nombre>] [--forcer] | --nuit');
   process.exit(2);
 }
 
@@ -26,11 +28,24 @@ const app = creerApp({
   secretSession: config.secretSession || 'collecte-a-la-main',
   cleGoogle: config.cleGoogle,
   claude: claudeDepuis(config),
+  heureCollecte: config.heureCollecte,
+  urlHub: config.urlHub,
+  jetonHub: config.jetonHub,
   journal: (m) => console.warn(m),
 });
 
 try {
-  const bilan = await app.collecte({ max, forcer: values.forcer });
+  const bilan = values.nuit ? await app.collecteNocturne.passer({ aLaMain: true }) : await app.collecte({ max, forcer: values.forcer });
+  // Sans bilan, la nuit à la main a échoué : c'est déjà dit au journal et au Hub.
+  if (!bilan) process.exitCode = 1;
+  else afficher(bilan);
+  console.log('Enrichissement par Haiku…');
+  await app.tachesDeFond();
+} finally {
+  db.close();
+}
+
+function afficher(bilan) {
   console.log(`Faites (${bilan.faites.length}) : ${bilan.faites.join(', ') || 'aucune'}`);
   console.log(`Livres ajoutés à la réserve : ${bilan.nouveaux}`);
   if (bilan.restantes) console.log(`Restent ${bilan.restantes} requêtes pour la prochaine tranche.`);
@@ -38,8 +53,4 @@ try {
     console.log(`Arrêt sur « ${bilan.arret.demande} » : ${bilan.arret.sources.join(', ')} en erreur.`);
     process.exitCode = 1;
   }
-  console.log('Enrichissement par Haiku…');
-  await app.tachesDeFond();
-} finally {
-  db.close();
 }
