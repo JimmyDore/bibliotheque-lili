@@ -319,3 +319,19 @@ test('la raison affichée correspond au critère dominant', async () => {
   };
   for (const s of tires.filter((x) => x.critere !== 'auteur')) assert.match(s.raison, textes[s.critere], `${s.critere} : ${s.raison}`);
 });
+
+test('la place d’un auteur jamais lu garde la raison de son critère dominant : un Grimaldi très noté n’est pas « Une découverte »', async () => {
+  const { lili } = await liliAvecReserve({ jimmy: true });
+  const tires = (await lili.duJour()).suggestions;
+  for (let i = 0; i < 9; i++) tires.push(...(await lili.encore()).suggestions);
+  // Les places 10, 20 et 30 vont à un auteur qu'elle n'a jamais lu. Les
+  // romans de Virginie Grimaldi qui les prennent sont très notés sur Apple
+  // Books : c'est ce qui est dit, pas « Une découverte ».
+  const places = [tires[9], tires[19], tires[29]];
+  for (const s of places) {
+    assert.ok(['D.K. Hood', 'Virginie Grimaldi'].includes(s.auteur), s.auteur);
+    assert.equal(s.critere, 'popularite', `${s.titre} : ${s.raison}`);
+    assert.equal(s.raison, 'Très apprécié des lecteurs');
+  }
+  for (const s of tires.filter((x) => x.critere === 'decouverte')) assert.equal(s.raison, 'Une découverte');
+});

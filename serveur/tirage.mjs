@@ -8,10 +8,10 @@
 //     de `plafond` livres ;
 //   - les sous-genres alternent selon les proportions du profil ;
 //   - une place sur dix (sur toutes les suggestions du compte) va à un auteur
-//     jamais lu.
+//     jamais lu, présenté par la raison de son critère dominant.
 import { candidatsDuCompte } from './reserve.mjs';
 import { profilDuCompte, cleDAuteur } from './profil.mjs';
-import { scorer, CRITERES, RAISON_DECOUVERTE } from './score.mjs';
+import { scorer, CRITERES } from './score.mjs';
 import { tomesSuivants } from './series.mjs';
 import { jourDe, decaler } from './paris.mjs';
 
@@ -111,8 +111,9 @@ export function tirer(db, compteId, maintenant, { n = PAR_SERIE, completer = fal
     for (const c of tour) if (!choix || note(c) > note(choix)) choix = c;
     if (!choix) break;
 
-    const critere = decouverte && choix.inconnu && choix.critere !== 'proche' ? 'decouverte' : choix.critere;
-    const raison = critere === 'decouverte' ? RAISON_DECOUVERTE : choix.raison;
+    // La raison reste celle du critère dominant, même sur la place d'un
+    // auteur jamais lu ; « Une découverte » quand aucun critère n'a rien à dire (score.mjs).
+    const { critere, raison } = choix;
     rang += 1;
     nbAujourdhui += 1;
     pris.add(choix.livre.id);
