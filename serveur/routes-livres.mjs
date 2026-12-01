@@ -16,7 +16,7 @@ const messageVide = (demande) =>
     : 'Tape un titre ou le nom d’un auteur.';
 const MESSAGE_PANNE = 'Les catalogues ne répondent pas pour l’instant. Réessaie dans un moment.';
 
-export function routesChercher({ db, maintenant, catalogue }) {
+export function routesChercher({ db, maintenant, catalogue, enrichisseur }) {
   const app = new Hono();
   app.get('/', async (c) => {
     const q = (c.req.query('q') ?? '').trim().slice(0, 200);
@@ -30,7 +30,10 @@ export function routesChercher({ db, maintenant, catalogue }) {
     else if (titre) trouve = await catalogue.chercher(titre);
     else return c.json({ q: '', livres: [], message: messageVide('') });
 
-    const livres = rangerLivres(db, trouve.livres.slice(0, MAX_RESULTATS), maintenant).map(resumeListe);
+    const ranges = rangerLivres(db, trouve.livres.slice(0, MAX_RESULTATS), maintenant);
+    // Classement et résumé réécrit en tâche de fond : la réponse n'attend pas Haiku.
+    enrichisseur.planifier(ranges.map((l) => l.id));
+    const livres = ranges.map(resumeListe);
     const reponse = { q: demande, livres, erreurs: trouve.erreurs };
     if (!livres.length) reponse.message = ['bnf', 'apple'].every((src) => trouve.erreurs.includes(src)) ? MESSAGE_PANNE : messageVide(demande);
     return c.json(reponse);

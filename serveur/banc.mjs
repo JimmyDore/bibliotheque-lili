@@ -28,7 +28,8 @@ export function banc({ le = '2026-12-12T09:00:00Z', fetch, app: autres = {} } = 
   const attendre = async (ms) => {
     horloge.t += ms;
   };
-  const app = creerApp({ db, secretSession: SECRET_TEST, maintenant, fetch: fauxFetch, attendre, ...autres });
+  const journal = [];
+  const app = creerApp({ db, secretSession: SECRET_TEST, maintenant, fetch: fauxFetch, attendre, journal: (m) => journal.push(m), ...autres });
 
   let ipSuivante = 0;
   /** Requête HTTP ; chaque appel prend une IP neuve, sauf si `ip` est donnée. */
@@ -58,6 +59,10 @@ export function banc({ le = '2026-12-12T09:00:00Z', fetch, app: autres = {} } = 
     db,
     maintenant,
     appelsFetch,
+    /** Incidents notés par les tâches de fond. */
+    journal,
+    /** Attend la fin des tâches de fond (enrichissement par Haiku). */
+    tachesDeFond: () => app.tachesDeFond(),
     regler: (iso) => {
       horloge.t = Date.parse(iso);
     },

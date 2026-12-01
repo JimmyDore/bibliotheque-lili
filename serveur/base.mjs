@@ -67,6 +67,23 @@ CREATE TABLE IF NOT EXISTS couvertures (
   source      TEXT,
   cree_le     TEXT    NOT NULL
 );
+
+-- Classement d'un livre (serveur/classements.mjs). « secours » : deviné sur
+-- place (éditeur, collection, genres, mots-clés) ; « haiku » : rendu par Claude
+-- Haiku, avec le résumé réécrit. Le résumé d'origine reste dans livres.resume.
+CREATE TABLE IF NOT EXISTS classements (
+  livre_id    INTEGER PRIMARY KEY REFERENCES livres(id) ON DELETE CASCADE,
+  genre       TEXT    NOT NULL,           -- polar | feel-good | autre
+  sous_genre  TEXT    NOT NULL,           -- polar régional | cosy | thriller | polar étranger | feel-good | autre
+  chats       INTEGER NOT NULL,
+  ton         TEXT    NOT NULL,           -- léger | mixte | sombre
+  jeunesse    INTEGER NOT NULL,
+  resume      TEXT,                       -- résumé réécrit (null : afficher livres.resume)
+  resume_lu   TEXT,                       -- résumé d'origine envoyé à Haiku
+  par         TEXT    NOT NULL,           -- haiku | secours
+  classe_le   TEXT    NOT NULL
+);
+CREATE INDEX IF NOT EXISTS classements_sous_genre ON classements(sous_genre);
 `;
 
 /** @param {string} chemin fichier de la base, ou ':memory:' pour les tests */

@@ -24,7 +24,7 @@ pbpaste | npm run carte -- --sortie <dossier>
 
 La carte sort par défaut dans `~/Documents/bibliotheque-lili-donnees/carte/`, jamais dans le repo : un PDF A6 recto-verso, une feuille A4 avec traits de coupe (imprimer en taille réelle, recto-verso bord long) et deux aperçus PNG. Le QR code de chaque PDF est relu après coup ; s'il ne redonne pas l'URL, la commande échoue.
 
-Variables : `SESSION_SECRET` (obligatoire), `DATA_DIR` (défaut `./donnees`, ignoré par Git), `APP_URL` (base des liens affichés par `compte`), `GOOGLE_BOOKS_KEY` (facultative : sans elle, la recherche se passe de Google Books), `PORT`, `HOST`, `COOKIE_SECURE=false` en local seulement.
+Variables : `SESSION_SECRET` (obligatoire), `DATA_DIR` (défaut `./donnees`, ignoré par Git), `APP_URL` (base des liens affichés par `compte`), `GOOGLE_BOOKS_KEY` (facultative : sans elle, la recherche se passe de Google Books), `ANTHROPIC_API_KEY` (facultative : sans elle, les livres gardent le classement de secours et le résumé d'origine), `PORT`, `HOST`, `COOKIE_SECURE=false` en local seulement.
 
 ## Organisation
 
@@ -39,6 +39,10 @@ serveur/   Node + Hono + node:sqlite
   compte.mjs     la commande `npm run compte`
   catalogue/     le seul module qui parle aux sources (BnF SRU, Apple Books, Google Books)
   livres.mjs     catalogue partagé en base : livres, éditions, couvertures
+  enrichissement.mjs  classement de secours puis Claude Haiku en tâche de fond
+  haiku.mjs      appel à l'API Messages (claude-haiku-5-5, sortie JSON par schéma)
+  classement-secours.mjs  genre deviné par éditeur, collection, genres Apple/Google, mots-clés
+  classements.mjs  table `classements` : genre, sous-genre, chats, ton, jeunesse, résumé réécrit
   routes-livres.mjs  /api/chercher et /api/livres/:id(/couverture)
   couverture-dessinee.mjs  couverture SVG d'un livre sans image
   enregistrements/  vraies réponses des sources, rejouées par les tests
@@ -51,6 +55,7 @@ app/       front en HTML, CSS et JS, sans build, servi tel quel
 outils/    commandes locales jamais déployées
   carte/         carte cadeau à imprimer (gabarit HTML pur + commande Chrome/pdftoppm)
   enregistrer-sources.mjs  enregistre les vraies réponses des sources pour les tests
+  enregistrer-haiku.mjs    enregistre les vraies réponses de Claude Haiku pour les tests
 ```
 
 ### Ajouter des routes
@@ -68,6 +73,14 @@ outils/    commandes locales jamais déployées
 
 Chacune rend `{ livres: [{ cle, editions, livre }], erreurs: ['apple', …] }`. `livre` est la fiche composée par `composerLivre(editions)` (titre, auteur, série, tome, année de première parution, résumé nettoyé et sa source, couvertures candidates). Les éditions écartées (audio, gros caractères, club, scolaire, BD, jeunesse) restent dans leur groupe pour le résumé ; disques, revues et autres langues sont retirés. `rangerLivres(db, livres, maintenant)` (serveur/livres.mjs) les range dans le catalogue partagé.
 
+### Enrichissement par Claude Haiku
+
+Chaque livre rangé par une recherche passe par `deps.enrichisseur.planifier(ids)` (à appeler aussi après tout autre `rangerLivres` : import, collecte). Le livre reçoit tout de suite un classement de secours, puis Haiku est appelé en tâche de fond, un livre à la fois ; la réponse HTTP n'attend jamais. Un livre déjà classé par Haiku sur le même résumé n'est pas renvoyé. Sans clé, ou si l'API échoue, refuse ou sort du schéma, le secours reste (l'échec est noté dans le journal).
+
+Le classement est dans la table `classements` et se lit par `classementDuLivre(db, id)` (serveur/classements.mjs) : `{ genre, sousGenre, chats, ton, jeunesse, par, resume, resumeLu }`. `genre` ∈ `polar | feel-good | autre`, `sousGenre` ∈ `SOUS_GENRES` (`polar régional`, `cosy`, `thriller`, `polar étranger`, `feel-good`, `autre`), `ton` ∈ `léger | mixte | sombre`, `par` ∈ `haiku | secours`. Le résumé réécrit (2 ou 3 phrases, traduit si la source est en anglais) n'existe que si la source en donne un ; le résumé d'origine nettoyé reste dans `livres.resume`.
+
+La fiche (`GET /api/livres/:id`) porte `resume` (réécrit, sinon d'origine), `resumeOrigine`, `resumeReecrit` et `classement`.
+
 Côté HTTP : `GET /api/chercher?q=…`, `?titre=…&auteur=…`, `?auteur=…` ; `GET /api/livres/:id` ; `GET /api/livres/:id/couverture` (téléchargée une fois et gardée en base, sinon dessinée).
 
 ### Tests
@@ -75,6 +88,8 @@ Côté HTTP : `GET /api/chercher?q=…`, `?titre=…&auteur=…`, `?auteur=…` 
 Un seul seam : l'API HTTP, sur le serveur démarré en mémoire (`app.request`, aucun port ouvert). `banc()` dans `serveur/banc.mjs` fournit une base `:memory:` neuve, une horloge réglable (`regler`, `avancer`), un `fetch` injecté qui refuse par défaut tout appel réseau, et des aides `requete`, `creerCompte`, `connecter`, `compteConnecte`. Passer `banc({ fetch: monFaux, app: { autreDependance } })` pour rejouer des réponses enregistrées. Les pauses entre appels aux sources avancent l'horloge du banc au lieu d'attendre.
 
 Les réponses des sources sont rejouées avec `rejouer('michel-bussi', 'hood', …)` (serveur/enregistrements/rejouer.mjs) : un `fetch` qui sert les fichiers nommés, note ses `appels` et ses `manquants`, et échoue comme une source en panne sur une adresse inconnue. Ajouter un scénario dans `outils/enregistrer-sources.mjs`, puis `GOOGLE_BOOKS_KEY=… node outils/enregistrer-sources.mjs <scénario>` : la clé est retirée des adresses, les réponses sont allégées. Seulement des requêtes publiques de catalogue, jamais la liste de Lili.
+
+Les réponses de Haiku (`haiku-*.json`) se rejouent pareil : plusieurs réponses à la même adresse sont départagées par `corpsContient` (le début du message : titre et auteur). Les premières ont été écrites à la main au format de l'API Messages, en attendant la clé ; pour les remplacer par de vraies réponses : `ANTHROPIC_API_KEY=… node --disable-warning=ExperimentalWarning outils/enregistrer-haiku.mjs` (la clé ne quitte jamais l'en-tête), puis relancer `npm test`. `haiku-panne.json` (erreur 529) reste écrit à la main. Les tests ne fixent que ce qu'une réponse fidèle doit contenir.
 
 ## Confidentialité
 

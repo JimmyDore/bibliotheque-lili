@@ -2,6 +2,7 @@
 // recomposée à partir de toutes ses éditions connues chaque fois qu'une
 // recherche en apporte de nouvelles.
 import { composerLivre, PROVENANCES } from './catalogue/index.mjs';
+import { classementDuLivre } from './classements.mjs';
 
 const enEdition = (r) => ({
   source: r.source,
@@ -103,14 +104,22 @@ export const resumeListe = (l) => ({
   couverture: `/api/livres/${l.id}/couverture`,
 });
 
-/** La fiche complète d'un livre. */
+/**
+ * La fiche complète d'un livre. `resume` est le résumé réécrit par Haiku s'il
+ * existe, sinon le résumé d'origine nettoyé ; `resumeOrigine` est toujours ce
+ * dernier, et `provenance` dit d'où il vient.
+ */
 export function fiche(db, id) {
   const l = livreParId(db, id);
   if (!l) return null;
+  const c = classementDuLivre(db, id);
   return {
     ...resumeListe(l),
-    resume: l.resume,
+    resume: c?.resume ?? l.resume,
+    resumeOrigine: l.resume,
+    resumeReecrit: Boolean(c?.resume),
     provenance: l.resume_source ? PROVENANCES[l.resume_source] : null,
+    classement: c && { genre: c.genre, sousGenre: c.sousGenre, chats: c.chats, ton: c.ton, jeunesse: c.jeunesse, par: c.par },
     editions: editionsDuLivre(db, id).map((e) => ({
       source: PROVENANCES[e.source],
       editeur: e.editeur,

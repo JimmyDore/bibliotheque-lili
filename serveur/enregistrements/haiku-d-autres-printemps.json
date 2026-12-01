@@ -1,0 +1,21 @@
+{
+ "scenario": "haiku-d-autres-printemps",
+ "enregistre_le": null,
+ "ecrit_a_la_main": "Écrit à la main au format exact de l'API Messages, en attendant la clé Anthropic. À réenregistrer : ANTHROPIC_API_KEY=… node outils/enregistrer-haiku.mjs",
+ "reponses": [
+  {
+   "url": "https://api.anthropic.com/v1/messages",
+   "corpsContient": "Titre : D'autres printemps\nAuteur : Virginie Grimaldi\n",
+   "statut": 200,
+   "type": "application/json",
+   "corps": "{\"id\":\"msg_01Ecrit01AlaMainEnAttenteDeCle\",\"type\":\"message\",\"role\":\"assistant\",\"model\":\"claude-haiku-5-5\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"genre\\\":\\\"feel-good\\\",\\\"sous_genre\\\":\\\"feel-good\\\",\\\"chats\\\":false,\\\"ton\\\":\\\"mixte\\\",\\\"jeunesse\\\":false,\\\"resume\\\":\\\"Line, quatre-vingt-dix ans, demande à sa petite-fille Flora de l’arracher à l’hôpital pour l’emmener dans un petit village de Toscane. Au petit matin, les deux femmes fuguent et prennent la route, sans que Flora connaisse la vraie raison de ce voyage ni le secret qu’elle va découvrir. L’une roule vers son passé, l’autre vers son avenir.\\\"}\"}],\"stop_reason\":\"end_turn\",\"stop_sequence\":null,\"stop_details\":null,\"usage\":{\"input_tokens\":900,\"cache_creation_input_tokens\":0,\"cache_read_input_tokens\":0,\"output_tokens\":160,\"service_tier\":\"standard\"}}"
+  },
+  {
+   "url": "https://api.anthropic.com/v1/messages",
+   "corpsContient": "Titre : D'autres peignent le printemps...\nAuteur : Suzanne Vilella\n",
+   "statut": 200,
+   "type": "application/json",
+   "corps": "{\"id\":\"msg_01Ecrit02AlaMainEnAttenteDeCle\",\"type\":\"message\",\"role\":\"assistant\",\"model\":\"claude-haiku-5-5\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"genre\\\":\\\"autre\\\",\\\"sous_genre\\\":\\\"autre\\\",\\\"chats\\\":false,\\\"ton\\\":\\\"mixte\\\",\\\"jeunesse\\\":false,\\\"resume\\\":null}\"}],\"stop_reason\":\"end_turn\",\"stop_sequence\":null,\"stop_details\":null,\"usage\":{\"input_tokens\":420,\"cache_creation_input_tokens\":0,\"cache_read_input_tokens\":0,\"output_tokens\":45,\"service_tier\":\"standard\"}}"
+  }
+ ]
+}

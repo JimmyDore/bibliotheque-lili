@@ -17,6 +17,7 @@ import { creerJeton, lireJeton } from './session.mjs';
 import { creerLimiteurEchecs } from './limiteur.mjs';
 import { creerCatalogue } from './catalogue/index.mjs';
 import { routesChercher, routesLivres } from './routes-livres.mjs';
+import { creerEnrichisseur } from './enrichissement.mjs';
 
 export const DOSSIER_APP = fileURLToPath(new URL('../app/', import.meta.url));
 const NOM_COOKIE = 'lili';
@@ -59,6 +60,8 @@ const TYPES = {
  * @param {(ms: number) => Promise<void>} [options.attendre] pause entre deux appels aux sources
  * @param {string} [options.cleGoogle] clé Google Books ; sans elle, Google n'est pas appelé
  * @param {object} [options.catalogue] module catalogue déjà construit (sinon créé ici)
+ * @param {string} [options.cleAnthropic] clé de l'API Anthropic ; sans elle, Haiku n'est pas appelé
+ * @param {(message: string) => void} [options.journal] où noter les incidents des tâches de fond
  * @param {object} [options.autres] toute autre option (client Anthropic, config…)
  *   est transmise telle quelle aux modules de routes dans `deps`
  */
@@ -72,6 +75,8 @@ export function creerApp({
   attendre,
   cleGoogle = null,
   catalogue,
+  cleAnthropic = null,
+  journal = (m) => console.warn(m),
   ...autres
 }) {
   if (!db) throw new Error('db est obligatoire');
@@ -83,9 +88,13 @@ export function creerApp({
     maintenant,
     fetch,
     catalogue: catalogue ?? creerCatalogue({ fetch, maintenant, attendre, cleGoogle }),
+    // Classement et résumé réécrit par Haiku, en tâche de fond.
+    enrichisseur: creerEnrichisseur({ db, fetch, maintenant, cleAnthropic, journal }),
     ...autres,
   };
   const app = new Hono();
+  // Les tests et les commandes attendent la fin des tâches de fond.
+  app.tachesDeFond = () => deps.enrichisseur.fini();
   const echecsConnexion = creerLimiteurEchecs({
     max: MAX_ECHECS_CONNEXION,
     fenetreMs: FENETRE_ECHECS_MS,
