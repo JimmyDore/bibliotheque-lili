@@ -67,6 +67,17 @@ CREATE TABLE IF NOT EXISTS couvertures (
   source      TEXT,
   cree_le     TEXT    NOT NULL
 );
+
+-- Une envie : un livre de Ma liste d'un compte, avec son statut
+-- (a-chercher, trouve, telecharge, introuvable ; voir serveur/envies.mjs).
+CREATE TABLE IF NOT EXISTS envies (
+  compte_id INTEGER NOT NULL REFERENCES comptes(id) ON DELETE CASCADE,
+  livre_id  INTEGER NOT NULL REFERENCES livres(id) ON DELETE CASCADE,
+  statut    TEXT    NOT NULL,
+  ajoute_le TEXT    NOT NULL,
+  maj_le    TEXT    NOT NULL,
+  PRIMARY KEY (compte_id, livre_id)
+);
 `;
 
 /** @param {string} chemin fichier de la base, ou ':memory:' pour les tests */

@@ -263,3 +263,143 @@ main {
   font-size: 17px;
   font-style: italic;
 }
+
+/* État d'un livre pour le compte : « Dans ma liste · trouvé » */
+.resultat-etat:not(:empty),
+.fiche-etat {
+  align-self: flex-start;
+  margin-top: 4px;
+  padding: 2px 10px;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--terracotta);
+  background: var(--terracotta-clair);
+  border-radius: 999px;
+}
+
+/* Actions de la fiche */
+.fiche-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 20px;
+}
+
+.fiche-actions .fiche-etat {
+  margin: 0;
+}
+
+.action-principale,
+.action-secondaire,
+.envie-statut,
+.feuille-statut,
+.feuille-retirer,
+.feuille-annuler {
+  min-height: var(--cible);
+  padding: 0 18px;
+  font: inherit;
+  font-weight: 700;
+  border-radius: 12px;
+}
+
+.action-principale {
+  color: #fffdf8;
+  background: var(--terracotta);
+  border: 0;
+}
+
+.action-secondaire,
+.envie-statut,
+.feuille-annuler {
+  color: var(--encre);
+  background: #fffdf8;
+  border: 2px solid #d9c3a0;
+}
+
+.action-principale:focus-visible,
+.action-secondaire:focus-visible,
+.envie-statut:focus-visible,
+.feuille button:focus-visible {
+  outline: 3px solid var(--terracotta);
+  outline-offset: 2px;
+}
+
+/* Ma liste */
+.groupe-statut h2 {
+  font-size: 22px;
+  margin: 24px 0 10px;
+}
+
+.envie {
+  display: grid;
+  gap: 6px;
+}
+
+.envie-statut {
+  justify-self: end;
+}
+
+/* Feuille de statut, posée en bas de l'écran */
+.feuille {
+  width: 100%;
+  max-width: 40rem;
+  margin: auto auto 0;
+  padding: 20px 20px calc(20px + env(safe-area-inset-bottom));
+  border: 0;
+  border-radius: 20px 20px 0 0;
+  background: var(--papier);
+  color: var(--encre);
+}
+
+.feuille::backdrop {
+  background: rgb(59 42 32 / 0.45);
+}
+
+.feuille h2 {
+  font-size: 24px;
+  margin: 0 0 4px;
+}
+
+.feuille-livre {
+  color: var(--encre-douce);
+  margin: 0 0 16px;
+}
+
+.feuille-choix {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.feuille-statut {
+  min-height: 64px;
+  font-size: 22px;
+  text-align: left;
+  color: var(--encre);
+  background: #fffdf8;
+  border: 2px solid #eadbc0;
+}
+
+.feuille-statut[aria-pressed='true'] {
+  color: #fffdf8;
+  background: var(--terracotta);
+  border-color: var(--terracotta);
+}
+
+.feuille-retirer {
+  width: 100%;
+  margin-bottom: 10px;
+  color: var(--terracotta);
+  background: transparent;
+  border: 2px solid var(--terracotta);
+}
+
+.feuille-annuler {
+  width: 100%;
+}
+
+/* Dans Ma liste, le bouton de statut suffit. */
+.envie .resultat-etat {
+  display: none;
+}

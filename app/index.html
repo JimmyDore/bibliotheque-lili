@@ -36,7 +36,9 @@
   </section>
   <section class="panneau" id="liste" data-panneau="liste" aria-labelledby="titre-liste" hidden>
     <h1 id="titre-liste">Ma liste</h1>
-    <p class="vide">Ta liste est vide pour l’instant.</p>
+    <p class="vide" data-liste-vide hidden>Ta liste est vide pour l’instant. Ajoute un livre depuis sa fiche, dans Chercher.</p>
+    <p class="etat" data-liste-etat aria-live="polite"></p>
+    <div data-liste-groupes></div>
   </section>
   <section class="panneau" id="lus" data-panneau="lus" aria-labelledby="titre-lus" hidden>
     <h1 id="titre-lus">Déjà lus</h1>
@@ -74,9 +76,19 @@
       <p class="fiche-annee" data-fiche-annee></p>
     </div>
   </div>
+  <div class="fiche-actions" data-fiche-actions></div>
   <div class="fiche-resume" data-fiche-resume></div>
   <p class="provenance" data-fiche-provenance></p>
 </dialog>
+
+<dialog class="feuille" data-feuille-statut aria-labelledby="feuille-titre">
+  <h2 id="feuille-titre">Où en est ce livre ?</h2>
+  <p class="feuille-livre" data-feuille-livre></p>
+  <div class="feuille-choix" data-feuille-choix></div>
+  <button type="button" class="feuille-retirer" data-feuille-retirer>Retirer de ma liste</button>
+  <button type="button" class="feuille-annuler" data-feuille-annuler>Annuler</button>
+</dialog>
 <script type="module" src="/chercher.js"></script>
+<script type="module" src="/liste.js"></script>
 </body>
 </html>

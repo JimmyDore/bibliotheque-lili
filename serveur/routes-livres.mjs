@@ -3,10 +3,12 @@
 //   GET /api/chercher?titre=…&auteur=…    un livre précis (utilisé par l'import)
 //   GET /api/chercher?auteur=…            tout ce que les sources connaissent d'un auteur
 //   GET /api/livres/:id                   fiche
+// Chaque livre renvoyé porte `etat`, l'état du compte connecté (serveur/etat-compte.mjs).
 //   GET /api/livres/:id/couverture        image téléchargée une fois, ou couverture dessinée
 import { Hono } from 'hono';
 import { rangerLivres, resumeListe, fiche, livreParId, adressesCouverture, couvertureEnregistree, enregistrerCouverture } from './livres.mjs';
 import { couvertureDessinee } from './couverture-dessinee.mjs';
+import { avecEtat } from './etat-compte.mjs';
 
 const MAX_RESULTATS = 30;
 
@@ -30,7 +32,8 @@ export function routesChercher({ db, maintenant, catalogue }) {
     else if (titre) trouve = await catalogue.chercher(titre);
     else return c.json({ q: '', livres: [], message: messageVide('') });
 
-    const livres = rangerLivres(db, trouve.livres.slice(0, MAX_RESULTATS), maintenant).map(resumeListe);
+    const ranges = rangerLivres(db, trouve.livres.slice(0, MAX_RESULTATS), maintenant).map(resumeListe);
+    const livres = avecEtat(db, c.get('compte').id, ranges);
     const reponse = { q: demande, livres, erreurs: trouve.erreurs };
     if (!livres.length) reponse.message = ['bnf', 'apple'].every((src) => trouve.erreurs.includes(src)) ? MESSAGE_PANNE : messageVide(demande);
     return c.json(reponse);
@@ -48,7 +51,7 @@ export function routesLivres({ db, maintenant, catalogue }) {
   app.get('/:id', (c) => {
     const id = idDe(c);
     const f = id && fiche(db, id);
-    return f ? c.json(f) : c.json({ erreur: 'Livre introuvable' }, 404);
+    return f ? c.json(avecEtat(db, c.get('compte').id, [f])[0]) : c.json({ erreur: 'Livre introuvable' }, 404);
   });
 
   app.get('/:id/couverture', async (c) => {

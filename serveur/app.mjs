@@ -17,6 +17,7 @@ import { creerJeton, lireJeton } from './session.mjs';
 import { creerLimiteurEchecs } from './limiteur.mjs';
 import { creerCatalogue } from './catalogue/index.mjs';
 import { routesChercher, routesLivres } from './routes-livres.mjs';
+import { routesListe } from './routes-liste.mjs';
 
 export const DOSSIER_APP = fileURLToPath(new URL('../app/', import.meta.url));
 const NOM_COOKIE = 'lili';
@@ -148,6 +149,7 @@ export function creerApp({
 
   app.route('/api/chercher', routesChercher(deps));
   app.route('/api/livres', routesLivres(deps));
+  app.route('/api/liste', routesListe(deps));
   // Les routes des tickets suivants se montent ici : app.route('/api/x', routesX(deps)).
 
   app.all('/api/*', (c) => c.json({ erreur: 'Introuvable' }, 404));
