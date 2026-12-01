@@ -128,6 +128,14 @@ CREATE TABLE IF NOT EXISTS collecte (
   nb_livres INTEGER NOT NULL
 );
 
+-- Tâches planifiées : le dernier jour (de Paris) où chacune a tourné et son
+-- bilan (JSON). La collecte nocturne n'y passe qu'une fois par nuit.
+CREATE TABLE IF NOT EXISTS taches (
+  nom   TEXT PRIMARY KEY,
+  jour  TEXT NOT NULL,
+  bilan TEXT
+);
+
 -- Réaction d'un compte à une suggestion : « ça me tente » ou « pas pour moi »
 -- (ce dernier écarte le livre pour toujours).
 CREATE TABLE IF NOT EXISTS reactions (

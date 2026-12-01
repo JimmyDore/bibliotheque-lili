@@ -184,3 +184,40 @@ export function nettoyerResume(texte) {
     .trim();
   return t || null;
 }
+
+// Mots outils de quelques langues : un texte est en français si ses mots
+// outils français l'emportent. Les lettres que le français n'emploie pas
+// (ñ, ø, å, ß…) suffisent à juger un titre seul.
+const MOTS_OUTILS = Object.fromEntries(
+  Object.entries({
+    fre: 'le la les un une des du de et est dans pour qui que sur avec pas son sa ses il elle au aux ce cette ces mais plus nous vous leur sont était être où comme ne se lui',
+    eng: 'the and of to in is was his her with that for on he she it at by from this an are be have who their when',
+    ger: 'der die das und ist nicht mit sich ein eine den dem auf für von zu im sie er es auch wie als wird',
+    dut: 'de het een en van is niet met op zijn voor dat die wordt naar hij ze maar ook bij aan zich te',
+    spa: 'el los las y es por con para su del se lo al como más pero una un la que en',
+    cat: 'els i és amb per seu seva dels als també però la el que un una del les',
+    ita: 'il lo gli e è di che per con non della sono nel una un la le',
+    por: 'o os as e é do da dos das que um uma com não para no na',
+    swe: 'och att det som en är på för med av den till har inte han hon',
+  }).map(([langue, mots]) => [langue, new Set(mots.split(' '))]),
+);
+const LETTRES_ETRANGERES = /[ñáíóúãõåøæßłąęśźżčřšžőűğıì]/i;
+
+/**
+ * La langue d'un texte, devinée par ses mots outils : 'fre', 'autre', ou
+ * null quand le texte est trop court pour en juger. Pour Apple Books, qui ne
+ * donne pas la langue de ses livres.
+ */
+export function langueProbable(...textes) {
+  const texte = nettoyerResume(textes.filter(Boolean).join('\n')) ?? '';
+  const mots = texte
+    .toLowerCase()
+    .replace(/[’']/g, ' ')
+    .split(/[^\p{L}]+/u)
+    .filter(Boolean);
+  if (mots.length < 8) return LETTRES_ETRANGERES.test(texte) ? 'autre' : null;
+  const score = (langue) => mots.filter((m) => MOTS_OUTILS[langue].has(m)).length;
+  const francais = score('fre');
+  const meilleurAutre = Math.max(...Object.keys(MOTS_OUTILS).filter((l) => l !== 'fre').map(score));
+  return francais > meilleurAutre && francais >= mots.length * 0.08 ? 'fre' : 'autre';
+}

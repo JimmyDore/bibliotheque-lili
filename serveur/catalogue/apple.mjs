@@ -1,6 +1,6 @@
 // Apple Books, par l'API publique iTunes Search (sans clé, environ 20 appels
 // par minute). Livres numériques de la boutique française.
-import { normaliser, choisirAuteur } from './texte.mjs';
+import { normaliser, choisirAuteur, langueProbable } from './texte.mjs';
 
 const BASE = 'https://itunes.apple.com/search';
 
@@ -29,7 +29,8 @@ function lire(json, demande) {
       editeur: null,
       collection: null,
       annee: r.releaseDate ? Number(r.releaseDate.slice(0, 4)) : null,
-      langue: null,
+      // Apple ne dit pas la langue : la boutique française vend aussi des traductions néerlandaises, allemandes…
+      langue: langueProbable(r.trackName, r.description),
       resume: r.description ?? null,
       couverture: r.artworkUrl100?.replace(/\/\d+x\d+bb\.(\w+)$/, '/600x600bb.$1') ?? null,
       infos: {

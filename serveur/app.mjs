@@ -20,7 +20,8 @@ import { routesChercher, routesLivres } from './routes-livres.mjs';
 import { routesListe } from './routes-liste.mjs';
 import { routesLus } from './routes-lus.mjs';
 import { creerEnrichisseur } from './enrichissement.mjs';
-import { creerCollecte } from './collecte.mjs';
+import { creerCollecte, FAMILLES } from './collecte.mjs';
+import { creerCollecteNocturne } from './collecte-nocturne.mjs';
 import { routesSuggestions } from './routes-suggestions.mjs';
 import { scriptServiceWorker } from './sw.mjs';
 
@@ -69,6 +70,8 @@ const EXTENSIONS_SERVIES = new Set(Object.keys(TYPES));
  * @param {object} [options.catalogue] module catalogue déjà construit (sinon créé ici)
  * @param {string} [options.cleAnthropic] clé de l'API Anthropic ; sans elle, Haiku n'est pas appelé
  * @param {(message: string) => void} [options.journal] où noter les incidents des tâches de fond
+ * @param {string} [options.heureCollecte] heure de Paris (HH:MM) de la collecte nocturne
+ * @param {string[]} [options.famillesCollecte] noms des familles de requêtes de la collecte (toutes par défaut)
  * @param {object} [options.autres] toute autre option (client Anthropic, config…)
  *   est transmise telle quelle aux modules de routes dans `deps`
  */
@@ -84,6 +87,8 @@ export function creerApp({
   catalogue,
   cleAnthropic = null,
   journal = (m) => console.warn(m),
+  heureCollecte = '03:30',
+  famillesCollecte,
   ...autres
 }) {
   if (!db) throw new Error('db est obligatoire');
@@ -100,13 +105,17 @@ export function creerApp({
     ...autres,
   };
   // Collecte de la réserve des suggestions (serveur/collecte.mjs).
-  deps.collecte = creerCollecte({ db, catalogue: deps.catalogue, enrichisseur: deps.enrichisseur, maintenant, journal });
+  const familles = famillesCollecte ? FAMILLES.filter((f) => famillesCollecte.includes(f.nom)) : FAMILLES;
+  deps.collecte = creerCollecte({ db, catalogue: deps.catalogue, enrichisseur: deps.enrichisseur, maintenant, journal, familles });
   const app = new Hono();
   // Les tests et les commandes attendent la fin des tâches de fond.
   app.tachesDeFond = () => deps.enrichisseur.fini();
   // Déclencheur de la collecte : la commande `npm run collecte`, les tests,
-  // et la planification nocturne (ticket 10). Rend le bilan de la tranche.
+  // et la collecte nocturne. Rend le bilan de la tranche.
   app.collecte = (options) => deps.collecte.lancer(options);
+  // Collecte nocturne (serveur/collecte-nocturne.mjs) : serveur/index.mjs
+  // appelle `passer()` chaque minute ; l'app ne démarre aucune minuterie.
+  app.collecteNocturne = creerCollecteNocturne({ db, collecte: app.collecte, maintenant, heure: heureCollecte, journal });
   const echecsConnexion = creerLimiteurEchecs({
     max: MAX_ECHECS_CONNEXION,
     fenetreMs: FENETRE_ECHECS_MS,
