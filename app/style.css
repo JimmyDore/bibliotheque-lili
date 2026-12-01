@@ -621,3 +621,149 @@ main {
   font-size: 18px;
   box-shadow: 0 6px 20px rgba(59, 42, 32, 0.25);
 }
+
+/* Écran de tri (tri.js) : un livre à la fois, en grand, et trois gros choix */
+.tri {
+  width: 100%;
+  max-width: 40rem;
+  height: 100%;
+  max-height: none;
+  margin: 0 auto;
+  padding: calc(16px + env(safe-area-inset-top)) 20px calc(20px + env(safe-area-inset-bottom));
+  border: 0;
+  background: var(--papier);
+  color: var(--encre);
+  overflow-y: auto;
+}
+
+.tri[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.tri::backdrop {
+  background: var(--papier);
+}
+
+.tri-reste {
+  margin: 0;
+  color: var(--encre-douce);
+  font-size: 18px;
+  text-align: center;
+}
+
+.tri-livre,
+.tri-fin {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+}
+
+.tri-livre[hidden],
+.tri-choix[hidden],
+.tri-fin[hidden] {
+  display: none;
+}
+
+.tri-livre .couverture {
+  width: min(52vw, 200px);
+  height: auto;
+  aspect-ratio: 2 / 3;
+  margin-bottom: 10px;
+}
+
+.tri-livre h2,
+.tri-fin h2 {
+  font-size: 26px;
+}
+
+.tri-auteur,
+.tri-serie,
+.tri-fin p {
+  margin: 0;
+}
+
+.tri-auteur {
+  font-weight: 700;
+}
+
+.tri-serie {
+  color: var(--encre-douce);
+  font-size: 18px;
+}
+
+.tri-choix {
+  display: grid;
+  gap: 10px;
+  margin-top: auto;
+}
+
+.tri-bouton,
+.tri-passer,
+.tri-arreter,
+.tri-compteur {
+  min-height: var(--cible);
+  padding: 0 18px;
+  font: inherit;
+  font-weight: 700;
+  border-radius: 12px;
+}
+
+.tri-bouton {
+  min-height: 64px;
+  font-size: 22px;
+  text-align: left;
+  color: var(--encre);
+  background: #fffdf8;
+  border: 2px solid #eadbc0;
+}
+
+.tri-bouton:active {
+  color: #fffdf8;
+  background: var(--terracotta);
+  border-color: var(--terracotta);
+}
+
+.tri-passer {
+  color: var(--encre-douce);
+  background: transparent;
+  border: 2px solid #d9c3a0;
+}
+
+.tri-arreter {
+  color: var(--encre-douce);
+  background: transparent;
+  border: 0;
+  text-decoration: underline;
+}
+
+.tri-fin {
+  margin: auto 0;
+}
+
+.tri .etat:empty {
+  display: none;
+}
+
+.tri-compteur {
+  display: block;
+  width: 100%;
+  margin-bottom: 16px;
+  text-align: left;
+  color: var(--encre);
+  background: var(--terracotta-clair);
+  border: 0;
+}
+
+.tri-compteur[hidden] {
+  display: none;
+}
+
+.tri button:focus-visible,
+.tri-compteur:focus-visible {
+  outline: 3px solid var(--terracotta);
+  outline-offset: 2px;
+}

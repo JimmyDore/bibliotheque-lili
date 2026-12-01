@@ -127,6 +127,14 @@ Déjà lus : une lecture a un avis (`aime`, `bof` ou `null` pour non noté), un 
 
 Côté serveur (serveur/lectures.mjs), pour l'import et l'écran de tri : `ajouterLecture(db, compteId, livreId, { quand, aTrier })` crée une lecture si elle n'existe pas, sans toucher Ma liste ni une lecture existante, et rend vrai si elle l'a créée ; `noterLecture`, `pasEncoreLu`, `marquerLu`, `supprimerLecture` et `enTransaction` (SAVEPOINT, s'imbrique) font le reste.
 
+Écran de tri (serveur/tri.mjs, app/tri.js) : les lectures `a_trier`, un livre à la fois.
+- `GET /api/tri` : `{ reste, ouvrir, livres }`. Les livres d'un même auteur se suivent, chaque série dans l'ordre des tomes ; les livres « passés » viennent après, du plus anciennement passé au plus récent. `ouvrir` dit si l'écran s'ouvre tout seul : il reste des livres et le compte n'a pas dit « J'arrête pour aujourd'hui » ce jour-là (heure de Paris).
+- `POST /api/tri/:id/passer` : le livre reste à trier, en fin de file (table `tri_passes`) ; `{ reste }`, 404 s'il n'est pas à trier.
+- `POST /api/tri/pause` : « J'arrête pour aujourd'hui » (table `tri_pauses`).
+- ❤️ et 😐 passent par `PUT /api/lus/:id { avis }`, 📥 par `POST /api/lus/:id/pas-encore-lu`.
+
+Le compteur « Encore N livres à trier » en haut de Déjà lus rouvre l'écran.
+
 ### À découvrir : réserve, score, tirage
 
 La **collecte** (`creerCollecte`, serveur/collecte.mjs) remplit la table `reserve`. Elle parcourt des familles de requêtes (`FAMILLES`) ; chacune rend ses demandes par priorité, `{ cle, libelle, chercher(catalogue) }`. Pour l'instant une seule famille, `auteurs-lus` : `catalogueAuteur` de chaque auteur lu par un compte (les plus aimés puis les plus lus d'abord), et l'amorce des comptes sans lectures (la leur, sinon `AMORCE_PAR_DEFAUT`). Une tranche fait au plus `max` demandes (20 par défaut) ; une demande faite il y a moins de 7 jours attend (sauf `forcer`). Ce qui revient passe par `rangerLivres`, `enrichisseur.planifier` puis la réserve. Si une source échoue, la tranche s'arrête et la demande sera reprise. Le déclencheur est `app.collecte(options)`, qui rend un bilan `{ faites, nouveaux, restantes, arret }` ; la commande `npm run collecte` et les tests l'appellent, la planification nocturne aussi.
