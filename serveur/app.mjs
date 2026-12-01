@@ -20,6 +20,7 @@ import { routesChercher, routesLivres } from './routes-livres.mjs';
 import { routesListe } from './routes-liste.mjs';
 import { routesLus } from './routes-lus.mjs';
 import { routesImport } from './routes-import.mjs';
+import { routesTri } from './routes-tri.mjs';
 import { creerEnrichisseur } from './enrichissement.mjs';
 import { creerCollecte } from './collecte.mjs';
 import { routesSuggestions } from './routes-suggestions.mjs';
@@ -176,6 +177,7 @@ export function creerApp({
   app.route('/api/lus', routesLus(deps));
   app.route('/api/suggestions', routesSuggestions(deps));
   app.route('/api/import', routesImport(deps));
+  app.route('/api/tri', routesTri(deps));
   // Les routes des tickets suivants se montent ici : app.route('/api/x', routesX(deps)).
 
   app.all('/api/*', (c) => c.json({ erreur: 'Introuvable' }, 404));

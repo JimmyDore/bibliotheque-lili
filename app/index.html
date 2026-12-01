@@ -50,6 +50,7 @@
   </section>
   <section class="panneau" id="lus" data-panneau="lus" aria-labelledby="titre-lus" hidden>
     <h1 id="titre-lus">Déjà lus</h1>
+    <button type="button" class="tri-compteur" data-tri-compteur hidden></button>
     <form class="recherche" role="search" data-lus-recherche hidden>
       <label for="champ-lus">Chercher dans mes lectures</label>
       <div class="recherche-ligne">
@@ -113,9 +114,32 @@
   <div class="feuille-choix" data-feuille-avis-choix></div>
   <button type="button" class="feuille-annuler" data-feuille-avis-plus-tard>Je le dirai plus tard</button>
 </dialog>
+<dialog class="tri" data-tri aria-labelledby="tri-titre">
+  <p class="tri-reste" data-tri-reste aria-live="polite" tabindex="-1" autofocus></p>
+  <div class="tri-livre" data-tri-livre>
+    <img class="couverture" data-tri-couverture alt="" width="300" height="450">
+    <h2 id="tri-titre" data-tri-titre></h2>
+    <p class="tri-auteur" data-tri-auteur></p>
+    <p class="tri-serie" data-tri-serie></p>
+  </div>
+  <div class="tri-choix" data-tri-choix>
+    <button type="button" class="tri-bouton" data-tri-avis="aime" data-action>❤️ Lu, j’ai aimé</button>
+    <button type="button" class="tri-bouton" data-tri-avis="bof" data-action>😐 Lu, bof</button>
+    <button type="button" class="tri-bouton" data-tri-pas-lu data-action>📥 Pas encore lu</button>
+    <button type="button" class="tri-passer" data-tri-passer data-action>Passer</button>
+  </div>
+  <div class="tri-fin" data-tri-fin hidden>
+    <img src="/chat.svg" alt="" width="120" height="120">
+    <h2>Tout est trié !</h2>
+    <p>Ta bibliothèque est rangée. Bonne lecture&nbsp;!</p>
+  </div>
+  <p class="etat" data-tri-etat aria-live="polite"></p>
+  <button type="button" class="tri-arreter" data-tri-arreter>J’arrête pour aujourd’hui</button>
+</dialog>
 <script type="module" src="/chercher.js"></script>
 <script type="module" src="/liste.js"></script>
 <script type="module" src="/lus.js"></script>
 <script type="module" src="/decouvrir.js"></script>
+<script type="module" src="/tri.js"></script>
 </body>
 </html>
