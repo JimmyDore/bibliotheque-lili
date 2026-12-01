@@ -198,3 +198,57 @@ test('la nouveauté d’un auteur lu entre dans la réserve à la collecte suiva
   assert.equal(nouveau[0].raison, 'Le nouveau M.C. Beaton');
   assert.equal(new Set(suggestions.map((s) => s.id)).size, suggestions.length, 'aucun livre en double');
 });
+
+test('une nuit couvre toutes les familles de la spec : auteurs lus, auteurs proches, liste blanche, genres Apple, « chat »', async () => {
+  const fetch = rejouer('auteur-donna-leon', 'collecte-familles');
+  const n = await bancNuit({ fetch });
+  // Lili a aimé une dizaine de Donna Leon.
+  for (const l of (await n.livresDe('Donna Leon')).slice(0, 12)) await n.lu(l.id, 'aime');
+
+  n.b.regler('2026-12-13T02:30:00Z');
+  const bilan = await n.b.app.collecteNocturne.passer();
+  assert.deepEqual(fetch.manquants, []);
+  assert.equal(bilan.arret, null);
+  assert.deepEqual(bilan.faites, [
+    // Le catalogue des auteurs lus.
+    'Donna Leon',
+    // Auteurs proches : éditeur et collection de ses livres aimés (pas la
+    // collection « Une enquête du commissaire Brunetti », qui n'est que la sienne,
+    // ni les éditeurs généralistes comme Calmann-Lévy ou Points).
+    'Calmann-Lévy noir',
+    'Points Policier',
+    // Liste blanche d'éditeurs et de collections, à la BnF.
+    'Éditions du Palémon',
+    'Éditions Alain Bargain',
+    'Presses de la Cité, Terres de France',
+    '10/18, polar',
+    'Charleston',
+    // Genres Apple.
+    'Mystères cozy (« cosy mystery »)',
+    'Mystères cozy (« polar cosy »)',
+    'Détectives féminins (« enquêtrice »)',
+    'Détectives féminins (« détective »)',
+    // Le mot-clé « chat ».
+    '« chat » à la BnF',
+    '« chat enquête » chez Apple',
+    '« chat roman » chez Apple',
+  ]);
+  // Les requêtes BnF sont incrémentales : les notices modifiées depuis le 1er juin.
+  for (const { url } of fetch.appels.filter((a) => a.url.includes('bib.publisher'))) {
+    assert.match(decodeURIComponent(url), /bib\.lastmodificationdate\+>\+"20260601"/);
+  }
+
+  n.b.regler('2026-12-13T08:00:00Z');
+  const suggestions = await n.toutes();
+  const de = (auteur) => suggestions.filter((s) => s.auteur === auteur).map((s) => s.titre);
+  // Un auteur proche, présenté comme tel.
+  assert.ok(suggestions.some((s) => s.auteur !== 'Donna Leon' && s.raison === 'Dans la veine de Donna Leon'));
+  // Un polar breton du Palémon, dont l'auteur n'est noté qu'en zone 702 de la notice.
+  assert.ok(de('Christian Blanchard').includes('Sombres passés'));
+  // Des « Mystères cozy » d'Apple.
+  assert.ok(de('Fiona Grace').length > 0);
+  // Des romans avec un chat.
+  assert.ok(suggestions.filter((s) => s.raison === 'Avec un chat').length >= 10);
+  // Aucun livre sans auteur.
+  assert.ok(suggestions.every((s) => s.auteur));
+});

@@ -263,7 +263,8 @@ test('les enregistrements ne contiennent ni clé Google ni autre secret', async 
   assert.ok(fichiers.length >= 10);
   for (const f of fichiers) {
     const contenu = readFileSync(new URL(f, dossier), 'utf8');
-    assert.doesNotMatch(contenu, /AIza[0-9A-Za-z_-]{20,}|[?&]key=|cookie/i, f);
+    // (Un en-tête de cookie, pas les cookies des cosy mysteries.)
+    assert.doesNotMatch(contenu, /AIza[0-9A-Za-z_-]{20,}|[?&]key=|set-cookie|"cookie"\s*:/i, f);
   }
 });
 

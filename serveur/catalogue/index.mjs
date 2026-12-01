@@ -6,6 +6,9 @@
 //   await catalogue.chercher('bussi')                         // recherche libre
 //   await catalogue.chercherLivre({ titre, auteur })          // un livre précis (import)
 //   await catalogue.catalogueAuteur('M.C. Beaton')            // tout un auteur (collecte, séries)
+//   await catalogue.parutions({ editeur, collections, depuis }) // nouvelles notices BnF d'un éditeur ou d'une collection
+//   await catalogue.parMotDuTitre('chat', { depuis })          // nouvelles notices BnF dont le titre a ce mot
+//   await catalogue.rechercheApple(terme, { genres, motDuTitre }) // recherche Apple filtrée (genres, mot du titre)
 //   await catalogue.telechargerCouverture(urls)               // { type, octets } | null
 //
 // Les trois recherches rendent { livres, erreurs } : `livres` vient de
@@ -31,6 +34,12 @@ const PEU_DE_RESULTATS = 8;
 // s'en passe jusqu'au lendemain (jour de Paris), comme sans clé.
 const QUOTA_GOOGLE_PAR_JOUR = 1000;
 const jourParis = new Intl.DateTimeFormat('fr-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' });
+
+/** Le titre porte-t-il ce mot, au singulier ou au pluriel ? */
+const aLeMot = (titre, mot) => {
+  const m = normaliser(mot);
+  return jetons(titre).some((t) => t === m || t === `${m}s` || t === `${m}x`);
+};
 
 const attendreVraiment = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -156,6 +165,37 @@ export function creerCatalogue({
       ];
       if (googlePermet(1)) demandes.push({ source: 'google', url: google.parAuteur(auteur, cleGoogle), lire: (j) => google.lire(j, auteur) });
       const { editions, erreurs } = await interroger(demandes);
+      return resultat(editions.filter(garder), erreurs);
+    },
+
+    /**
+     * Les notices BnF d'un éditeur (ou, sans éditeur, de la première
+     * collection), créées ou modifiées depuis `depuis` (AAAA-MM-JJ). Avec
+     * `collections`, seules les éditions de ces collections sont gardées.
+     */
+    async parutions({ editeur = null, collections = [], depuis = null }) {
+      const requete = editeur ? bnf.parEditeur(editeur, depuis) : bnf.parCollection(collections[0], depuis);
+      const voulues = new Set(collections.map(normaliser));
+      const garder = (e) => !voulues.size || voulues.has(normaliser(e.collection ?? ''));
+      const { editions, erreurs } = await interroger([{ source: 'bnf', url: bnf.url(requete, 50), lire: bnf.lire }]);
+      return resultat(editions.filter(garder), erreurs);
+    },
+
+    /** Les notices BnF dont le titre porte ce mot (ou son pluriel), créées ou modifiées depuis `depuis`. */
+    async parMotDuTitre(mot, { depuis = null } = {}) {
+      const { editions, erreurs } = await interroger([{ source: 'bnf', url: bnf.url(bnf.parMotDuTitre(mot, depuis), 50), lire: bnf.lire }]);
+      return resultat(editions.filter((e) => aLeMot(e.titre, mot)), erreurs);
+    },
+
+    /**
+     * Une recherche Apple Books, dont on ne garde que les livres d'un des
+     * `genres` Apple (« Mystères cozy »…) et, avec `motDuTitre`, ceux dont le
+     * titre porte ce mot.
+     */
+    async rechercheApple(terme, { genres = [], motDuTitre = null } = {}) {
+      const garder = (e) =>
+        (!genres.length || e.infos.genres.some((g) => genres.includes(g))) && (!motDuTitre || aLeMot(e.titre, motDuTitre));
+      const { editions, erreurs } = await interroger([{ source: 'apple', url: apple.recherche(terme, 50), lire: (j) => apple.lire(j) }]);
       return resultat(editions.filter(garder), erreurs);
     },
 

@@ -40,14 +40,28 @@ const SCENARIOS = {
   'auteur-donna-leon': (c) => c.catalogueAuteur('Donna Leon'),
   'auteur-jean-luc-bannalec': (c) => c.catalogueAuteur('Jean-Luc Bannalec'),
   'auteur-virginie-grimaldi': (c) => c.catalogueAuteur('Virginie Grimaldi'),
-  'couvertures-d-autres-printemps': { images: true, jouer: (c) => couvertures(c, "d'autres printemps") },
+  // Collecte nocturne (ticket 10) : les requêtes d'une première nuit (notices
+  // BnF depuis le 1er juin 2026), pour une lectrice qui aime Donna Leon.
+  'collecte-familles': async (c) => {
+    const depuis = '2026-06-01';
+    // Auteurs proches de Donna Leon.
+    await c.parutions({ editeur: 'Calmann-Lévy noir', depuis });
+    await c.parutions({ collections: ['Points Policier'], depuis });
+    // Liste blanche (serveur/collecte.mjs).
+    const { LISTE_BLANCHE, GENRES_APPLE } = await import('../serveur/collecte.mjs');
+    for (const { editeur, collections } of LISTE_BLANCHE) await c.parutions({ editeur, collections, depuis });
+    for (const { genre, termes } of GENRES_APPLE) for (const terme of termes) await c.rechercheApple(terme, { genres: [genre] });
+    await c.parMotDuTitre('chat', { depuis });
+    for (const terme of ['chat enquête', 'chat roman']) await c.rechercheApple(terme, { motDuTitre: 'chat' });
+  },
+  'couvertures-d-autres-printemps':{ images: true, jouer: (c) => couvertures(c, "d'autres printemps") },
   'couvertures-elea-voyage': { images: true, jouer: (c) => couvertures(c, 'elea voyage') },
 };
 
 // Zones UNIMARC lues par serveur/catalogue/bnf.mjs, et leurs sous-zones.
 const ZONES_UTILES = {
   '003': null, '010': 'a', 100: 'a', 101: 'a', 105: 'a', 182: 'c', 200: 'abefghi',
-  210: 'cd', 214: 'cd', 225: 'av', 330: 'a', 461: 'tv', 700: 'ab3', 701: 'ab3',
+  210: 'cd', 214: 'cd', 225: 'av', 330: 'a', 461: 'tv', 700: 'ab3', 701: 'ab3', 702: 'abc4',
 };
 function allegerBnf(xml) {
   return xml

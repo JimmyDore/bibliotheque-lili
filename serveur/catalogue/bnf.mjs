@@ -1,9 +1,12 @@
 // BnF SRU (catalogue général), format UNIMARC (`unimarcxchange`), sans clé.
 // Chaque notice devient une édition ; celles qui ne sont pas des livres pour
 // Lili sont marquées `ecartee` avec la raison.
-import { normaliser } from './texte.mjs';
+import { normaliser, jetons } from './texte.mjs';
 
 const SRU = 'https://catalogue.bnf.fr/api/SRU';
+
+const livresDepuis = (depuis) =>
+  ` and bib.doctype any "a"${depuis ? ` and bib.lastmodificationdate > "${depuis.replaceAll('-', '')}"` : ''}`;
 
 export const bnf = {
   url(requete, max = 40) {
@@ -21,6 +24,11 @@ export const bnf = {
   parAuteur: (auteur) => `bib.author all "${normaliser(auteur)}" and bib.doctype any "a"`,
   parTitre: (titre) => `bib.title all "${normaliser(titre)}"`,
   parTitreEtAuteur: (titre, auteur) => `bib.title all "${normaliser(titre)}" and bib.author all "${normaliser(auteur)}"`,
+  // Collecte incrémentale : les notices de livres créées ou modifiées depuis
+  // une date (AAAA-MM-JJ), d'un éditeur, d'une collection, ou d'un mot du titre.
+  parEditeur: (editeur, depuis) => `bib.publisher all "${jetons(editeur).join(' ')}"${livresDepuis(depuis)}`,
+  parCollection: (collection, depuis) => `bib.anywhere all "${normaliser(collection)}"${livresDepuis(depuis)}`,
+  parMotDuTitre: (mot, depuis) => `bib.title all "${normaliser(mot)}"${livresDepuis(depuis)}`,
   couverture: (ark) => `https://catalogue.bnf.fr/couverture?&appName=NE&idArk=${ark}&couverture=1`,
   lire: lireNotices,
 };
@@ -90,7 +98,13 @@ function lireNotice(xml) {
   if (!ark || !xml.includes('<mxc:datafield')) return null;
   const f100 = premier(xml, '100', 'a');
   const f105 = premier(xml, '105', 'a');
-  const z700 = zones(xml, '700')[0] ?? zones(xml, '701')[0];
+  // L'auteur principal (700), sinon un coauteur (701), sinon, sur les notices
+  // récentes du dépôt légal, l'« auteur du texte » noté en 702 (jamais un
+  // traducteur ou un illustrateur).
+  const z700 =
+    zones(xml, '700')[0] ??
+    zones(xml, '701')[0] ??
+    zones(xml, '702').find((z) => /auteur du texte/i.test(z.c?.[0] ?? '') || z['4']?.includes('070'));
   const auteur = z700
     ? [z700.b?.[0], z700.a?.[0]].filter(Boolean).join(' ')
     : premier(xml, '200', 'f').replace(/^(?:par|de)\s+/i, '').split(/[;,]/)[0];

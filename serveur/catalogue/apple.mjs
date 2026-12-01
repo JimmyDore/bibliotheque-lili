@@ -43,7 +43,7 @@ function lire(json, demande) {
 }
 
 export const apple = {
-  recherche: (terme) => url(terme),
+  recherche: (terme, limite = 25) => url(terme, { limite }),
   catalogueAuteur: (auteur) => url(auteur, { auteur: true, limite: 200 }),
   lire,
 };

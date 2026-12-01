@@ -12,7 +12,8 @@ const ENREGISTREMENTS = ['auteur-mc-beaton', 'auteur-dk-hood', 'auteur-donna-leo
 
 /** Un banc dont le fetch rejoue les catalogues des cinq auteurs. */
 async function bancDecouvrir({ fetch = rejouer(...ENREGISTREMENTS), cleGoogle = 'cle-google-de-test', le } = {}) {
-  const b = banc({ fetch, le, app: { cleGoogle } });
+  // Seule la famille « auteurs lus » : les autres ont leurs tests (collecte-nocturne.test.mjs).
+  const b = banc({ fetch, le, app: { cleGoogle, famillesCollecte: ['auteurs-lus'] } });
   const lecteur = async (prenom) => {
     const compte = await b.compteConnecte(prenom);
     const appeler = (chemin, init = {}) => b.requete(chemin, { cookie: compte.cookie, accept: 'application/json', ...init });

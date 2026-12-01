@@ -10,7 +10,8 @@ const ENREGISTREMENTS = ['auteur-mc-beaton', 'auteur-donna-leon', 'auteur-jean-l
 
 /** Lili a aimé deux Beaton, lu un Leon et mis « bof » à un Bannalec. */
 async function bancCollecte({ fetch = rejouer(...ENREGISTREMENTS), cleGoogle = 'cle-google-de-test' } = {}) {
-  const b = banc({ fetch, app: { cleGoogle } });
+  // Seule la famille « auteurs lus » : les autres ont leurs tests (collecte-nocturne.test.mjs).
+  const b = banc({ fetch, app: { cleGoogle, famillesCollecte: ['auteurs-lus'] } });
   const lili = await b.compteConnecte('Lili');
   const appeler = (chemin, init = {}) => b.requete(chemin, { cookie: lili.cookie, accept: 'application/json', ...init });
   const livresDe = async (auteur) => (await (await appeler(`/api/chercher?${new URLSearchParams({ auteur })}`)).json()).livres;

@@ -26,7 +26,7 @@ pbpaste | npm run carte -- --sortie <dossier>
 
 La carte sort par défaut dans `~/Documents/bibliotheque-lili-donnees/carte/`, jamais dans le repo : un PDF A6 recto-verso, une feuille A4 avec traits de coupe (imprimer en taille réelle, recto-verso bord long) et deux aperçus PNG. Le QR code de chaque PDF est relu après coup ; s'il ne redonne pas l'URL, la commande échoue.
 
-Variables : `SESSION_SECRET` (obligatoire), `DATA_DIR` (défaut `./donnees`, ignoré par Git), `APP_URL` (base des liens affichés par `compte`), `GOOGLE_BOOKS_KEY` (facultative : sans elle, la recherche se passe de Google Books), `ANTHROPIC_API_KEY` (facultative : sans elle, les livres gardent le classement de secours et le résumé d'origine), `PORT`, `HOST`, `COOKIE_SECURE=false` en local seulement.
+Variables : `SESSION_SECRET` (obligatoire), `DATA_DIR` (défaut `./donnees`, ignoré par Git), `APP_URL` (base des liens affichés par `compte`), `GOOGLE_BOOKS_KEY` (facultative : sans elle, la recherche se passe de Google Books), `ANTHROPIC_API_KEY` (facultative : sans elle, les livres gardent le classement de secours et le résumé d'origine), `COLLECTE_HEURE` (heure de Paris de la collecte nocturne, défaut `03:30`), `PORT`, `HOST`, `COOKIE_SECURE=false` en local seulement.
 
 ## Organisation
 
@@ -54,6 +54,7 @@ serveur/   Node + Hono + node:sqlite
   routes-lus.mjs /api/lus
   reserve.mjs    réserve des suggestions, et les candidats d'un compte (exclusions)
   collecte.mjs   collecte de la réserve par familles de requêtes, par tranches
+  collecte-nocturne.mjs  la collecte de chaque nuit, à heure fixe (heure de Paris)
   collecte-commande.mjs  la commande `npm run collecte`
   profil.mjs     profil d'un compte : poids des auteurs, sous-genres, auteurs proches, amorce
   score.mjs      critères pondérés du score et raison du critère dominant
@@ -90,7 +91,11 @@ outils/    commandes locales jamais déployées
 - `chercher(q)` : recherche libre (titre, auteur, série ou un peu de tout) ; Google Books seulement avec la clé et si BnF + Apple donnent moins de 8 livres.
 - `chercherLivre({ titre, auteur })` : un livre précis ; un résultat n'est gardé que si le titre **et** l'auteur correspondent (pour l'import).
 - `catalogueAuteur(auteur)` : tout ce que la BnF, Apple (et Google) connaissent d'un auteur, sans les homonymes approximatifs (pour la collecte et les séries).
+- `parutions({ editeur, collections, depuis })`, `parMotDuTitre(mot, { depuis })` : les notices BnF d'un éditeur, d'une collection ou dont le titre porte un mot, créées ou modifiées depuis une date (pour la collecte).
+- `rechercheApple(terme, { genres, motDuTitre })` : une recherche Apple filtrée sur ses genres (« Mystères cozy ») ou sur un mot du titre.
 - `telechargerCouverture(urls)` : la première vraie image, ou `null`.
+
+Google Books est plafonné à `quotaGoogle` appels par jour de Paris (1 000 par défaut) : au-delà, le catalogue s'en passe jusqu'au lendemain. Apple ne donne pas la langue de ses livres : elle est devinée sur le titre et le résumé (`langueProbable`), et seuls les livres en français entrent dans la réserve.
 
 Chacune rend `{ livres: [{ cle, editions, livre }], erreurs: ['apple', …] }`. `livre` est la fiche composée par `composerLivre(editions)` (titre, auteur, série, tome, année de première parution, résumé nettoyé et sa source, couvertures candidates). Les éditions écartées (audio, gros caractères, club, scolaire, BD, jeunesse) restent dans leur groupe pour le résumé ; disques, revues et autres langues sont retirés. `rangerLivres(db, livres, maintenant)` (serveur/livres.mjs) les range dans le catalogue partagé.
 
@@ -117,7 +122,18 @@ Côté serveur (serveur/lectures.mjs), pour l'import et l'écran de tri : `ajout
 
 ### À découvrir : réserve, score, tirage
 
-La **collecte** (`creerCollecte`, serveur/collecte.mjs) remplit la table `reserve`. Elle parcourt des familles de requêtes (`FAMILLES`) ; chacune rend ses demandes par priorité, `{ cle, libelle, chercher(catalogue) }`. Pour l'instant une seule famille, `auteurs-lus` : `catalogueAuteur` de chaque auteur lu par un compte (les plus aimés puis les plus lus d'abord), et l'amorce des comptes sans lectures (la leur, sinon `AMORCE_PAR_DEFAUT`). Une tranche fait au plus `max` demandes (20 par défaut) ; une demande faite il y a moins de 7 jours attend (sauf `forcer`). Ce qui revient passe par `rangerLivres`, `enrichisseur.planifier` puis la réserve. Si une source échoue, la tranche s'arrête et la demande sera reprise. Le déclencheur est `app.collecte(options)`, qui rend un bilan `{ faites, nouveaux, restantes, arret }` ; la commande `npm run collecte` et les tests l'appellent, la planification nocturne aussi.
+La **collecte** (`creerCollecte`, serveur/collecte.mjs) remplit la table `reserve`. Elle parcourt des familles de requêtes (`FAMILLES`), dans l'ordre ; chacune rend ses demandes par priorité, `{ cle, libelle, chercher(catalogue, { depuis }) }` :
+- `auteurs-lus` : `catalogueAuteur` de chaque auteur lu par un compte (les plus aimés puis les plus lus d'abord), et l'amorce des comptes sans lectures (la leur, sinon `AMORCE_PAR_DEFAUT`) ;
+- `auteurs-proches` : les collections et éditeurs des livres aimés, à la BnF (sans les éditeurs généralistes ni les collections qui ne sont que la série d'un auteur) ;
+- `liste-blanche` : `LISTE_BLANCHE`, éditeurs et collections de polar régional, de polar et de feel-good, à la BnF ;
+- `genres-apple` : `GENRES_APPLE`, « Mystères cozy » et « Détectives féminins » ;
+- `chat` : le mot « chat » dans les titres, à la BnF et chez Apple (romans seulement).
+
+Les requêtes BnF sont incrémentales : `depuis` est la veille de la dernière fois que la demande a été faite (six mois la première fois). `creerApp({ famillesCollecte: ['auteurs-lus'] })` restreint les familles (tests). Une tranche fait au plus `max` demandes (20 par défaut) ; une demande faite il y a moins de 7 jours attend (sauf `forcer`). Ce qui revient passe par `rangerLivres`, `enrichisseur.planifier` puis la réserve. Si une source échoue, la tranche s'arrête et la demande sera reprise. Le déclencheur est `app.collecte(options)`, qui rend un bilan `{ faites, nouveaux, restantes, arret }` ; la commande `npm run collecte` et les tests l'appellent.
+
+La **collecte nocturne** (`app.collecteNocturne.passer()`, serveur/collecte-nocturne.mjs) enchaîne les tranches chaque nuit à `heureCollecte` (heure de Paris, été comme hiver), jusqu'à 300 requêtes, ce qui laisse de la marge sous le quota Google. Elle ne passe qu'une fois par nuit (la nuit faite est notée dans la table `taches`) et rattrape une nuit manquée au démarrage s'il fait encore nuit (avant 7 h). `serveur/index.mjs` l'appelle chaque minute ; `creerApp` ne démarre aucune minuterie, et les tests appellent `passer()` en réglant l'horloge. Une source en panne arrête la nuit ; la suivante reprend où elle s'était arrêtée.
+
+Dans la réserve, l'année d'un livre est celle de sa première parution : un tome ne peut pas être paru après le tome suivant de sa série (les rééditions numériques d'Apple ne passent pas pour des nouveautés).
 
 Le **profil** (`profilDuCompte`, serveur/profil.mjs) vient des lectures : un auteur gagne 1 par livre aimé, 0,4 par livre non noté ou à trier, perd 0,75 par « bof » ; « Ça me tente » ajoute 0,6, « Pas pour moi » retire 0,3 (l'affinité est `tanh` de cette somme). Les sous-genres sont répartis de la même façon. Les auteurs proches partagent une collection (ou un éditeur) avec un livre aimé.
 
