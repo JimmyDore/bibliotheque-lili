@@ -102,3 +102,99 @@ test('la collecte se lance seule chaque nuit à l’heure de Paris, une fois par
   n.b.regler('2027-07-01T01:30:00Z'); // 3 h 30 à Paris
   assert.deepEqual((await nuit()).faites, ['M.C. Beaton']);
 });
+
+test('les tranches tiennent les quotas : Google plafonné par jour, Apple à 20 appels par minute', async () => {
+  const vrai = rejouer('auteur-mc-beaton', 'auteur-donna-leon', 'auteur-jean-luc-bannalec');
+  const horloge = { maintenant: () => new Date(0) };
+  const appelsApple = [];
+  const fetch = async (url, init) => {
+    if (String(url).includes('itunes.apple.com')) appelsApple.push(horloge.maintenant().getTime());
+    return vrai(url, init);
+  };
+  const n = await bancNuit({ fetch, app: { famillesCollecte: ['auteurs-lus'], quotaGoogle: 2 } });
+  horloge.maintenant = n.b.maintenant;
+  const google = () => vrai.appels.filter((a) => a.url.includes('googleapis.com')).length;
+  for (const auteur of ['M.C. Beaton', 'Donna Leon', 'Jean-Luc Bannalec']) await n.lu((await n.livresDe(auteur))[0].id, 'aime');
+
+  n.b.regler('2026-12-13T02:30:00Z');
+  const avant = google();
+  const nuit = await n.b.app.collecteNocturne.passer();
+  assert.equal(nuit.faites.length, 3);
+  assert.equal(nuit.arret, null, 'Google à court de quota n’arrête pas la collecte');
+  assert.equal(google() - avant, 2, 'pas plus de 2 appels à Google ce jour-là');
+  // Le quota épuisé vaut aussi pour la recherche de la journée.
+  await n.livresDe('M.C. Beaton');
+  assert.equal(google() - avant, 2);
+
+  n.b.regler('2026-12-14T02:30:00Z');
+  const lendemain = google();
+  await n.b.app.collecte({ forcer: true });
+  assert.equal(google() - lendemain, 2, 'le quota repart chaque jour');
+
+  // Apple : jamais plus de 20 appels sur une minute glissante (horloge du banc).
+  for (const t of appelsApple) assert.ok(appelsApple.filter((u) => u > t - 60_000 && u <= t).length <= 20);
+});
+
+/** Un fetch qui rejoue les enregistrements, avec une panne qu'on allume et des réponses qu'on retouche. */
+function sourcesReglables(...enregistrements) {
+  const vrai = rejouer(...enregistrements);
+  const etat = { panne: null, retoucher: (url, texte) => texte };
+  const fetch = async (url, init) => {
+    if (etat.panne && String(url).includes(etat.panne)) throw new Error(`${etat.panne} en panne`);
+    const res = await vrai(url, init);
+    if (!/itunes\.apple\.com|\/api\/SRU|googleapis\.com/.test(String(url))) return res;
+    return new Response(etat.retoucher(String(url), await res.text()), { status: res.status, headers: res.headers });
+  };
+  return Object.assign(fetch, { appels: vrai.appels, etat });
+}
+
+test('une source en panne arrête la nuit proprement ; la nuit suivante reprend où elle s’était arrêtée', async () => {
+  const fetch = sourcesReglables('auteur-mc-beaton', 'auteur-donna-leon');
+  const n = await bancNuit({ fetch, app: { famillesCollecte: ['auteurs-lus'] } });
+  await n.lu((await n.livresDe('M.C. Beaton'))[0].id, 'aime');
+  await n.lu((await n.livresDe('Donna Leon'))[0].id);
+
+  fetch.etat.panne = 'itunes.apple.com';
+  n.b.regler('2026-12-13T02:30:00Z');
+  const premiere = await n.b.app.collecteNocturne.passer();
+  assert.deepEqual(premiere.faites, []);
+  assert.deepEqual(premiere.arret, { demande: 'M.C. Beaton', sources: ['apple'] });
+  assert.ok(n.b.journal.some((m) => m.includes('Collecte de la nuit') && m.includes('M.C. Beaton')));
+
+  fetch.etat.panne = null;
+  n.b.regler('2026-12-14T02:30:00Z');
+  const seconde = await n.b.app.collecteNocturne.passer();
+  assert.deepEqual(seconde.faites, ['M.C. Beaton', 'Donna Leon']);
+  assert.equal(seconde.arret, null);
+});
+
+test('la nouveauté d’un auteur lu entre dans la réserve à la collecte suivante, sans doublon', async () => {
+  // La première semaine, Apple ne connaît pas encore le tome 37 d'Agatha Raisin.
+  const fetch = sourcesReglables('auteur-mc-beaton');
+  fetch.etat.retoucher = (url, texte) => {
+    if (!url.includes('itunes.apple.com')) return texte;
+    const j = JSON.parse(texte);
+    j.results = j.results.filter((r) => !r.trackName.includes("Meurtre à l'heure du thé"));
+    return JSON.stringify(j);
+  };
+  const n = await bancNuit({ fetch, app: { famillesCollecte: ['auteurs-lus'] } });
+  const [beaton1, beaton2] = await n.livresDe('M.C. Beaton');
+  await n.lu(beaton1.id, 'aime');
+  await n.lu(beaton2.id, 'aime');
+  n.b.regler('2026-12-13T02:30:00Z');
+  const avant = await n.b.app.collecteNocturne.passer();
+  assert.ok(avant.nouveaux > 30);
+
+  fetch.etat.retoucher = (url, texte) => texte;
+  n.b.regler('2026-12-20T02:30:00Z'); // une semaine plus tard, l'auteur est refait
+  const apres = await n.b.app.collecteNocturne.passer();
+  assert.deepEqual(apres.faites, ['M.C. Beaton']);
+  assert.equal(apres.nouveaux, 1, 'seul le nouveau livre entre : les autres y sont déjà');
+
+  n.b.regler('2026-12-20T08:00:00Z');
+  const suggestions = await n.toutes();
+  const nouveau = suggestions.filter((s) => s.titre === "Meurtre à l'heure du thé");
+  assert.equal(nouveau.length, 1);
+  assert.equal(nouveau[0].raison, 'Le nouveau M.C. Beaton');
+  assert.equal(new Set(suggestions.map((s) => s.id)).size, suggestions.length, 'aucun livre en double');
+});

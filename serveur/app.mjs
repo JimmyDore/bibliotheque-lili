@@ -67,6 +67,7 @@ const EXTENSIONS_SERVIES = new Set(Object.keys(TYPES));
  * @param {string} [options.dossierApp] dossier des fichiers servis
  * @param {(ms: number) => Promise<void>} [options.attendre] pause entre deux appels aux sources
  * @param {string} [options.cleGoogle] clé Google Books ; sans elle, Google n'est pas appelé
+ * @param {number} [options.quotaGoogle] appels à Google Books par jour au plus (1 000 par défaut)
  * @param {object} [options.catalogue] module catalogue déjà construit (sinon créé ici)
  * @param {string} [options.cleAnthropic] clé de l'API Anthropic ; sans elle, Haiku n'est pas appelé
  * @param {(message: string) => void} [options.journal] où noter les incidents des tâches de fond
@@ -84,6 +85,7 @@ export function creerApp({
   dossierApp = DOSSIER_APP,
   attendre,
   cleGoogle = null,
+  quotaGoogle,
   catalogue,
   cleAnthropic = null,
   journal = (m) => console.warn(m),
@@ -99,7 +101,7 @@ export function creerApp({
     db,
     maintenant,
     fetch,
-    catalogue: catalogue ?? creerCatalogue({ fetch, maintenant, attendre, cleGoogle }),
+    catalogue: catalogue ?? creerCatalogue({ fetch, maintenant, attendre, cleGoogle, quotaGoogle }),
     // Classement et résumé réécrit par Haiku, en tâche de fond.
     enrichisseur: creerEnrichisseur({ db, fetch, maintenant, cleAnthropic, journal }),
     ...autres,

@@ -27,6 +27,11 @@ const DELAI_MAX_MS = 15_000;
 // En dessous de ce nombre de livres, la recherche demande renfort à Google Books.
 const PEU_DE_RESULTATS = 8;
 
+// Google Books permet environ 1 000 requêtes par jour : au-delà, le catalogue
+// s'en passe jusqu'au lendemain (jour de Paris), comme sans clé.
+const QUOTA_GOOGLE_PAR_JOUR = 1000;
+const jourParis = new Intl.DateTimeFormat('fr-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' });
+
 const attendreVraiment = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /**
@@ -35,9 +40,26 @@ const attendreVraiment = (ms) => new Promise((r) => setTimeout(r, ms));
  * @param {() => Date} [o.maintenant]
  * @param {(ms: number) => Promise<void>} [o.attendre]
  * @param {string} [o.cleGoogle] sans clé, Google Books n'est jamais appelé
+ * @param {number} [o.quotaGoogle] appels à Google Books par jour au plus
  */
-export function creerCatalogue({ fetch, maintenant = () => new Date(), attendre = attendreVraiment, cleGoogle = null }) {
+export function creerCatalogue({
+  fetch,
+  maintenant = () => new Date(),
+  attendre = attendreVraiment,
+  cleGoogle = null,
+  quotaGoogle = QUOTA_GOOGLE_PAR_JOUR,
+}) {
   if (!fetch) throw new Error('fetch est obligatoire');
+  // Appels à Google du jour. Rend vrai et les compte s'il en reste `n`.
+  const compteGoogle = { jour: null, appels: 0 };
+  const googlePermet = (n) => {
+    if (!cleGoogle) return false;
+    const jour = jourParis.format(maintenant());
+    if (compteGoogle.jour !== jour) Object.assign(compteGoogle, { jour, appels: 0 });
+    if (compteGoogle.appels + n > quotaGoogle) return false;
+    compteGoogle.appels += n;
+    return true;
+  };
   const files = {
     bnf: creerFile({ espacementMs: 500, maintenant, attendre }),
     // Apple coupe au-delà d'une vingtaine d'appels par minute.
@@ -96,7 +118,7 @@ export function creerCatalogue({ fetch, maintenant = () => new Date(), attendre 
       ]);
       let editions = premiere.editions.filter(garder);
       const erreurs = premiere.erreurs;
-      if (cleGoogle && regrouper(editions).length < PEU_DE_RESULTATS) {
+      if (regrouper(editions).length < PEU_DE_RESULTATS && googlePermet(2)) {
         const renfort = await interroger([
           { source: 'google', url: google.parTitre(q, cleGoogle), lire: (j) => google.lire(j, q) },
           { source: 'google', url: google.parAuteur(q, cleGoogle), lire: (j) => google.lire(j, q) },
@@ -118,7 +140,7 @@ export function creerCatalogue({ fetch, maintenant = () => new Date(), attendre 
         { source: 'bnf', url: bnf.url(bnf.parTitreEtAuteur(titrePrincipal(titre), auteur), 30), lire: bnf.lire },
         { source: 'apple', url: apple.recherche(`${titrePrincipal(titre)} ${auteur}`), lire: (j) => apple.lire(j, auteur) },
       ];
-      if (cleGoogle) {
+      if (googlePermet(1)) {
         demandes.push({ source: 'google', url: google.parTitreEtAuteur(titrePrincipal(titre), auteur, cleGoogle), lire: (j) => google.lire(j, auteur) });
       }
       const { editions, erreurs } = await interroger(demandes);
@@ -132,7 +154,7 @@ export function creerCatalogue({ fetch, maintenant = () => new Date(), attendre 
         { source: 'bnf', url: bnf.url(bnf.parAuteur(auteur), 50), lire: bnf.lire },
         { source: 'apple', url: apple.catalogueAuteur(auteur), lire: (j) => apple.lire(j, auteur) },
       ];
-      if (cleGoogle) demandes.push({ source: 'google', url: google.parAuteur(auteur, cleGoogle), lire: (j) => google.lire(j, auteur) });
+      if (googlePermet(1)) demandes.push({ source: 'google', url: google.parAuteur(auteur, cleGoogle), lire: (j) => google.lire(j, auteur) });
       const { editions, erreurs } = await interroger(demandes);
       return resultat(editions.filter(garder), erreurs);
     },
