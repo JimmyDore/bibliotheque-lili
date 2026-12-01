@@ -13,6 +13,7 @@ import { candidatsDuCompte } from './reserve.mjs';
 import { profilDuCompte, cleDAuteur } from './profil.mjs';
 import { scorer, CRITERES, RAISON_DECOUVERTE } from './score.mjs';
 import { tomesSuivants } from './series.mjs';
+import { jourDe, decaler } from './paris.mjs';
 
 export const PAR_SERIE = 3;
 const UNE_PLACE_SUR = 10;
@@ -23,16 +24,6 @@ const BONUS_ALTERNANCE = 0.08;
 const MALUS_MEME_SOUS_GENRE = 0.06;
 // Un léger aléa, fixe pour un compte, un jour et un livre, varie les tirages.
 const ALEA = 0.03;
-
-const jourParis = new Intl.DateTimeFormat('fr-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' });
-/** Le jour (AAAA-MM-JJ) à Paris. */
-export const jourDe = (date) => jourParis.format(date);
-
-const decaler = (jour, jours) => {
-  const d = new Date(`${jour}T12:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + jours);
-  return d.toISOString().slice(0, 10);
-};
 
 // Hachage FNV-1a : un nombre entre 0 et 1, stable pour un même texte.
 function hasard(texte) {

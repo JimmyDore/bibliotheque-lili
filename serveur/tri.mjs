@@ -5,7 +5,7 @@
 // au plus récent : la reprise commence au livre suivant.
 // Les choix eux-mêmes passent par serveur/lectures.mjs (noterLecture, pasEncoreLu).
 import { normaliser } from './catalogue/texte.mjs';
-import { jourDe } from './tirage.mjs';
+import { jourDe } from './paris.mjs';
 
 const comparer = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 

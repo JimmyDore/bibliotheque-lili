@@ -10,6 +10,7 @@
 // l'heure dite rattrape sa nuit au démarrage s'il fait encore nuit.
 // Aucune minuterie ici : l'app n'en démarre aucune, les tests appellent
 // `passer()` en réglant l'horloge.
+import { aParis } from './paris.mjs';
 
 const NOM = 'collecte-nocturne';
 // Au plus 300 requêtes par nuit : chacune coûte au plus un appel à Google
@@ -17,23 +18,6 @@ const NOM = 'collecte-nocturne';
 // recherches de la journée. Apple (20 par minute) est tenu par sa file d'attente.
 const MAX_PAR_NUIT = 300;
 const PAR_TRANCHE = 20;
-
-const FORMAT_PARIS = new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'Europe/Paris',
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-});
-
-/** Le jour (AAAA-MM-JJ) et l'heure (HH:MM) à Paris. */
-export function aParis(instant) {
-  const p = {};
-  for (const { type, value } of FORMAT_PARIS.formatToParts(instant)) p[type] = value;
-  return { jour: `${p.year}-${p.month}-${p.day}`, heure: `${p.hour}:${p.minute}` };
-}
 
 /**
  * @param {object} o

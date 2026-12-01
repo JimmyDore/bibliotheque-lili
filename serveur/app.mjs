@@ -187,7 +187,6 @@ export function creerApp({
   app.route('/api/suggestions', routesSuggestions(deps));
   app.route('/api/import', routesImport(deps));
   app.route('/api/tri', routesTri(deps));
-  // Les routes des tickets suivants se montent ici : app.route('/api/x', routesX(deps)).
 
   app.all('/api/*', (c) => c.json({ erreur: 'Introuvable' }, 404));
 
