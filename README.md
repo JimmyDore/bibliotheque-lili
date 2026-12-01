@@ -15,6 +15,8 @@ node --disable-warning=ExperimentalWarning --test serveur/acces.test.mjs   # un 
 npm run compte -- creer <Prénom>           # affiche l'URL /c/<code>, une seule fois
 npm run compte -- liste
 npm run compte -- regenerer <id>           # nouveau code, l'ancien et ses cookies sont coupés
+npm run compte -- amorce <id> "Donna Leon" "M.C. Beaton"   # auteurs de départ d'un compte sans lectures
+npm run collecte                           # une tranche de collecte de la réserve (--max <n>, --forcer)
 SESSION_SECRET=dev COOKIE_SECURE=false npm start   # http://localhost:8787
 
 # Carte cadeau (Chrome et Poppler : brew install poppler) :
@@ -50,6 +52,14 @@ serveur/   Node + Hono + node:sqlite
   routes-liste.mjs  /api/liste
   lectures.mjs   Déjà lus : les lectures d'un compte (avis, petit mot, « à trier »)
   routes-lus.mjs /api/lus
+  reserve.mjs    réserve des suggestions, et les candidats d'un compte (exclusions)
+  collecte.mjs   collecte de la réserve par familles de requêtes, par tranches
+  collecte-commande.mjs  la commande `npm run collecte`
+  profil.mjs     profil d'un compte : poids des auteurs, sous-genres, auteurs proches, amorce
+  score.mjs      critères pondérés du score et raison du critère dominant
+  tirage.mjs     tirage des suggestions du jour (diversité, une place sur dix, plafonds)
+  reactions.mjs  « Ça me tente » et « Pas pour moi »
+  routes-suggestions.mjs  /api/suggestions
   enregistrements/  vraies réponses des sources, rejouées par les tests
   banc.mjs       banc de test partagé (serveur en mémoire)
   *.test.mjs     tests, à côté du code
@@ -88,7 +98,7 @@ La fiche (`GET /api/livres/:id`) porte `resume` (réécrit, sinon d'origine), `r
 
 Côté HTTP : `GET /api/chercher?q=…`, `?titre=…&auteur=…`, `?auteur=…` ; `GET /api/livres/:id` ; `GET /api/livres/:id/couverture` (téléchargée une fois et gardée en base, sinon dessinée).
 
-Chaque livre renvoyé (recherche, fiche, Ma liste, Déjà lus) porte `etat`, l'état du compte connecté : `{ liste: { statut, ajoute_le } | null, lu: { avis, mot, ajoute_le, a_trier } | null }`. `avecEtat(db, compteId, livres)` (serveur/etat-compte.mjs) le calcule pour une liste de livres en une requête ; une nouvelle notion du compte s'y ajoute comme une clé de plus. Côté front, `texteEtat(etat)` (app/etat.js) le dit en mots (« Déjà lu ✓ · ❤️ », « Dans ma liste · trouvé »).
+Chaque livre renvoyé (recherche, fiche, Ma liste, Déjà lus) porte `etat`, l'état du compte connecté : `{ liste: { statut, ajoute_le } | null, lu: { avis, mot, ajoute_le, a_trier } | null, reaction: "tente" | "pas-pour-moi" | null }`. `avecEtat(db, compteId, livres)` (serveur/etat-compte.mjs) le calcule pour une liste de livres en une requête ; une nouvelle notion du compte s'y ajoute comme une clé de plus. Côté front, `texteEtat(etat)` (app/etat.js) le dit en mots (« Déjà lu ✓ · ❤️ », « Dans ma liste · trouvé »).
 
 Ma liste : `GET /api/liste` (rangée par statut, « à chercher » d'abord, puis du plus récent au plus ancien) ; `PUT /api/liste/:id` ajoute le livre « à chercher » sans toucher au statut s'il y est déjà, ou change son statut avec `{ "statut": "a-chercher" | "trouve" | "telecharge" | "introuvable" }` ; `DELETE /api/liste/:id` le retire. PUT et DELETE rendent `{ id, etat }`.
 
@@ -98,6 +108,18 @@ Déjà lus : une lecture a un avis (`aime`, `bof` ou `null` pour non noté), un 
 - `DELETE /api/lus/:id` supprime la lecture ; `POST /api/lus/:id/pas-encore-lu` la retire et remet le livre dans Ma liste « téléchargé » (404 si le livre n'est pas lu).
 
 Côté serveur (serveur/lectures.mjs), pour l'import et l'écran de tri : `ajouterLecture(db, compteId, livreId, { quand, aTrier })` crée une lecture si elle n'existe pas, sans toucher Ma liste ni une lecture existante, et rend vrai si elle l'a créée ; `noterLecture`, `pasEncoreLu`, `marquerLu`, `supprimerLecture` et `enTransaction` (SAVEPOINT, s'imbrique) font le reste.
+
+### À découvrir : réserve, score, tirage
+
+La **collecte** (`creerCollecte`, serveur/collecte.mjs) remplit la table `reserve`. Elle parcourt des familles de requêtes (`FAMILLES`) ; chacune rend ses demandes par priorité, `{ cle, libelle, chercher(catalogue) }`. Pour l'instant une seule famille, `auteurs-lus` : `catalogueAuteur` de chaque auteur lu par un compte (les plus aimés puis les plus lus d'abord), et l'amorce des comptes sans lectures (la leur, sinon `AMORCE_PAR_DEFAUT`). Une tranche fait au plus `max` demandes (20 par défaut) ; une demande faite il y a moins de 7 jours attend (sauf `forcer`). Ce qui revient passe par `rangerLivres`, `enrichisseur.planifier` puis la réserve. Si une source échoue, la tranche s'arrête et la demande sera reprise. Le déclencheur est `app.collecte(options)`, qui rend un bilan `{ faites, nouveaux, restantes, arret }` ; la commande `npm run collecte` et les tests l'appellent, la planification nocturne aussi.
+
+Le **profil** (`profilDuCompte`, serveur/profil.mjs) vient des lectures : un auteur gagne 1 par livre aimé, 0,4 par livre non noté ou à trier, perd 0,75 par « bof » ; « Ça me tente » ajoute 0,6, « Pas pour moi » retire 0,3 (l'affinité est `tanh` de cette somme). Les sous-genres sont répartis de la même façon. Les auteurs proches partagent une collection (ou un éditeur) avec un livre aimé.
+
+Le **score** (serveur/score.mjs) somme les critères de `CRITERES` (auteur 0,25, proche 0,15, sous-genre 0,15, nouveauté 0,07, chats 0,05, popularité 0,03). La raison vient du critère qui pèse le plus et qui a quelque chose à dire. Un critère : `{ nom, poids, valeur(livre, profil, ctx), raison(livre, detail, ctx), plafond? }` ; `plafond` limite le nombre de livres que ce critère domine dans une série de 3.
+
+Le **tirage** (serveur/tirage.mjs) enregistre chaque suggestion (`suggestions` : compte, jour de Paris, rang, livre, critère, raison). Exclus : livres lus, dans Ma liste, écartés par « Pas pour moi », inconnus (sans édition). Dans une série : un auteur une seule fois, les sous-genres alternent selon les proportions du profil ; une place sur dix (sur toutes les suggestions du compte) va à un auteur jamais lu (raison « Une découverte »). Un livre suggéré ces 30 derniers jours passe après les autres.
+
+Côté HTTP : `GET /api/suggestions` (les 3 du jour, tirées au premier appel ; un livre écarté en disparaît), `POST /api/suggestions/encore` (3 de plus), `PUT /api/suggestions/:id/reaction` avec `{ "reaction": "tente" | "pas-pour-moi" }`. Chaque suggestion porte `raison`, `critere`, `rang`, `resume` (court) et `etat`, qui a gagné la clé `reaction`.
 
 ### Tests
 

@@ -4,6 +4,7 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { banc } from './banc.mjs';
 import { executer } from './compte.mjs';
+import { rejouer } from './enregistrements/rejouer.mjs';
 
 let b, sortie, erreur;
 const lancer = (...args) => executer(args, { db: b.db, urlBase: 'https://library.example/', sortie: (l) => sortie.push(l), erreur: (l) => erreur.push(l) });
@@ -66,4 +67,17 @@ test('mauvais usage, prénom invalide ou compte inconnu : code de sortie non nul
   assert.equal(lancer('creer', '<script>'), 1);
   assert.equal(lancer('regenerer', '42'), 1);
   assert.ok(erreur.length >= 5);
+});
+
+test('amorce règle les auteurs de départ d’un compte sans lectures : la collecte part d’eux', async () => {
+  b = banc({ fetch: rejouer('auteur-donna-leon') });
+  lancer('creer', 'Lili');
+  const cookie = await b.connecter(urlDe(sortie)[1]);
+  const { id } = await (await b.requete('/api/moi', { cookie, accept: 'application/json' })).json();
+  assert.equal(lancer('amorce', String(id), 'Donna Leon'), 0);
+  assert.deepEqual((await b.app.collecte()).faites, ['Donna Leon']);
+  const { suggestions } = await (await b.requete('/api/suggestions', { cookie, accept: 'application/json' })).json();
+  assert.deepEqual(suggestions.map((s) => s.auteur), ['Donna Leon']);
+  assert.equal(lancer('amorce', 'abc'), 2);
+  assert.equal(lancer('amorce', '999', 'Donna Leon'), 1);
 });

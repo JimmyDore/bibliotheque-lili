@@ -36,6 +36,10 @@ const SCENARIOS = {
   'auteur-dk-hood': (c) => c.catalogueAuteur('D.K. Hood'),
   'livre-l-elu-romain-gary': (c) => c.chercherLivre({ titre: "L'elu", auteur: 'Romain Gary' }),
   'auteur-mc-beaton': (c) => c.catalogueAuteur('M.C. Beaton'),
+  // Réserve des suggestions (ticket 08) : un auteur par sous-genre.
+  'auteur-donna-leon': (c) => c.catalogueAuteur('Donna Leon'),
+  'auteur-jean-luc-bannalec': (c) => c.catalogueAuteur('Jean-Luc Bannalec'),
+  'auteur-virginie-grimaldi': (c) => c.catalogueAuteur('Virginie Grimaldi'),
   'couvertures-d-autres-printemps': { images: true, jouer: (c) => couvertures(c, "d'autres printemps") },
   'couvertures-elea-voyage': { images: true, jouer: (c) => couvertures(c, 'elea voyage') },
 };

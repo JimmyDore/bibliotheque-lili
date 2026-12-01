@@ -109,6 +109,54 @@ CREATE TABLE IF NOT EXISTS classements (
   classe_le   TEXT    NOT NULL
 );
 CREATE INDEX IF NOT EXISTS classements_sous_genre ON classements(sous_genre);
+
+-- Réserve : les livres candidats aux suggestions, remplie par la collecte
+-- (serveur/collecte.mjs). « origine » dit quelle famille de requêtes l'a apporté.
+CREATE TABLE IF NOT EXISTS reserve (
+  livre_id  INTEGER PRIMARY KEY REFERENCES livres(id) ON DELETE CASCADE,
+  origine   TEXT    NOT NULL,
+  ajoute_le TEXT    NOT NULL
+);
+
+-- État de la collecte : une ligne par requête faite (« auteur:dk hood »…).
+-- Une requête faite récemment attend son tour ; une requête en échec n'est
+-- pas notée et sera reprise au passage suivant.
+CREATE TABLE IF NOT EXISTS collecte (
+  cle       TEXT    PRIMARY KEY,
+  famille   TEXT    NOT NULL,
+  faite_le  TEXT    NOT NULL,
+  nb_livres INTEGER NOT NULL
+);
+
+-- Réaction d'un compte à une suggestion : « ça me tente » ou « pas pour moi »
+-- (ce dernier écarte le livre pour toujours).
+CREATE TABLE IF NOT EXISTS reactions (
+  compte_id INTEGER NOT NULL REFERENCES comptes(id) ON DELETE CASCADE,
+  livre_id  INTEGER NOT NULL REFERENCES livres(id) ON DELETE CASCADE,
+  reaction  TEXT    NOT NULL CHECK (reaction IN ('tente', 'pas-pour-moi')),
+  le        TEXT    NOT NULL,
+  PRIMARY KEY (compte_id, livre_id)
+);
+
+-- Suggestions tirées pour un compte à une date (jour de Paris). Le rang suit
+-- l'ordre du tirage : 1 à 3 pour la série du jour, puis 3 de plus par « Encore ».
+CREATE TABLE IF NOT EXISTS suggestions (
+  compte_id INTEGER NOT NULL REFERENCES comptes(id) ON DELETE CASCADE,
+  jour      TEXT    NOT NULL,
+  rang      INTEGER NOT NULL,
+  livre_id  INTEGER NOT NULL REFERENCES livres(id) ON DELETE CASCADE,
+  critere   TEXT    NOT NULL,
+  raison    TEXT    NOT NULL,
+  PRIMARY KEY (compte_id, jour, rang)
+);
+CREATE INDEX IF NOT EXISTS suggestions_livre ON suggestions(compte_id, livre_id);
+
+-- Amorce d'un compte sans lectures : quelques auteurs pour démarrer le profil.
+CREATE TABLE IF NOT EXISTS amorces (
+  compte_id INTEGER NOT NULL REFERENCES comptes(id) ON DELETE CASCADE,
+  auteur    TEXT    NOT NULL,
+  PRIMARY KEY (compte_id, auteur)
+);
 `;
 
 /** @param {string} chemin fichier de la base, ou ':memory:' pour les tests */

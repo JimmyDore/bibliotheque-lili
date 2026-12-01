@@ -9,7 +9,8 @@
     "test": "node --disable-warning=ExperimentalWarning --test",
     "start": "node --disable-warning=ExperimentalWarning serveur/index.mjs",
     "compte": "node --disable-warning=ExperimentalWarning serveur/compte.mjs",
-    "carte": "node outils/carte/carte.mjs"
+    "carte": "node outils/carte/carte.mjs",
+    "collecte": "node --disable-warning=ExperimentalWarning serveur/collecte-commande.mjs"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",

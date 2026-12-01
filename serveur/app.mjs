@@ -20,6 +20,8 @@ import { routesChercher, routesLivres } from './routes-livres.mjs';
 import { routesListe } from './routes-liste.mjs';
 import { routesLus } from './routes-lus.mjs';
 import { creerEnrichisseur } from './enrichissement.mjs';
+import { creerCollecte } from './collecte.mjs';
+import { routesSuggestions } from './routes-suggestions.mjs';
 
 export const DOSSIER_APP = fileURLToPath(new URL('../app/', import.meta.url));
 const NOM_COOKIE = 'lili';
@@ -94,9 +96,14 @@ export function creerApp({
     enrichisseur: creerEnrichisseur({ db, fetch, maintenant, cleAnthropic, journal }),
     ...autres,
   };
+  // Collecte de la réserve des suggestions (serveur/collecte.mjs).
+  deps.collecte = creerCollecte({ db, catalogue: deps.catalogue, enrichisseur: deps.enrichisseur, maintenant, journal });
   const app = new Hono();
   // Les tests et les commandes attendent la fin des tâches de fond.
   app.tachesDeFond = () => deps.enrichisseur.fini();
+  // Déclencheur de la collecte : la commande `npm run collecte`, les tests,
+  // et la planification nocturne (ticket 10). Rend le bilan de la tranche.
+  app.collecte = (options) => deps.collecte.lancer(options);
   const echecsConnexion = creerLimiteurEchecs({
     max: MAX_ECHECS_CONNEXION,
     fenetreMs: FENETRE_ECHECS_MS,
@@ -161,6 +168,7 @@ export function creerApp({
   app.route('/api/livres', routesLivres(deps));
   app.route('/api/liste', routesListe(deps));
   app.route('/api/lus', routesLus(deps));
+  app.route('/api/suggestions', routesSuggestions(deps));
   // Les routes des tickets suivants se montent ici : app.route('/api/x', routesX(deps)).
 
   app.all('/api/*', (c) => c.json({ erreur: 'Introuvable' }, 404));

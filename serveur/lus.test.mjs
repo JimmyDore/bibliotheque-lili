@@ -118,7 +118,7 @@ test('une lecture se supprime, sans revenir dans Ma liste ; la supprimer deux fo
   await lu(livres[1].id);
   const res = await supprimer(livres[0].id);
   assert.equal(res.status, 200);
-  assert.deepEqual((await res.json()).etat, { liste: null, lu: null });
+  assert.deepEqual((await res.json()).etat, { liste: null, lu: null, reaction: null });
   assert.equal((await supprimer(livres[0].id)).status, 200);
   assert.deepEqual((await dejaLus()).livres.map((l) => l.id), [livres[1].id]);
   assert.deepEqual((await maListe()).livres, []);

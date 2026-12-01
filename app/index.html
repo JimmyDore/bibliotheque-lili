@@ -20,7 +20,9 @@
 <main>
   <section class="panneau" id="decouvrir" data-panneau="decouvrir" aria-labelledby="titre-decouvrir">
     <h1 id="titre-decouvrir">À découvrir</h1>
-    <p class="vide">Tes suggestions du jour arrivent bientôt.</p>
+    <p class="etat" data-decouvrir-etat aria-live="polite">Je prépare tes suggestions du jour…</p>
+    <ul class="suggestions" data-suggestions></ul>
+    <button type="button" class="action-secondaire encore" data-encore hidden>✨ Encore</button>
   </section>
   <section class="panneau" id="chercher" data-panneau="chercher" aria-labelledby="titre-chercher" hidden>
     <h1 id="titre-chercher">Chercher</h1>
@@ -108,5 +110,6 @@
 <script type="module" src="/chercher.js"></script>
 <script type="module" src="/liste.js"></script>
 <script type="module" src="/lus.js"></script>
+<script type="module" src="/decouvrir.js"></script>
 </body>
 </html>

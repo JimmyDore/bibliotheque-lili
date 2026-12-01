@@ -511,3 +511,70 @@ main {
 .petit-mot .etat {
   margin: 0;
 }
+
+/* À découvrir : les suggestions du jour */
+.suggestions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 20px;
+}
+
+.suggestion {
+  padding: 14px;
+  background: #fffdf8;
+  border: 2px solid #eadbc0;
+  border-radius: 16px;
+}
+
+.suggestion-raison {
+  display: inline-block;
+  margin-bottom: 10px;
+  padding: 4px 12px;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--terracotta);
+  background: var(--terracotta-clair);
+  border-radius: 999px;
+}
+
+.suggestion .resultat {
+  padding: 0;
+  background: none;
+  border: 0;
+}
+
+/* L'état est dit en bas de la suggestion, à la place des boutons. */
+.suggestion .resultat-etat {
+  display: none;
+}
+
+.suggestion-resume {
+  margin: 12px 0 0;
+  font-size: 18px;
+  line-height: 1.45;
+}
+
+.suggestion-boutons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.suggestion-boutons button {
+  flex: 1 1 10rem;
+}
+
+.suggestion-etat {
+  margin: 14px 0 0;
+  font-weight: 700;
+  color: var(--sauge);
+}
+
+.encore:not([hidden]) {
+  display: block;
+  width: 100%;
+  margin-top: 24px;
+}
