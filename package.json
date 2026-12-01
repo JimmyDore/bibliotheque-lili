@@ -8,10 +8,16 @@
   "scripts": {
     "test": "node --disable-warning=ExperimentalWarning --test",
     "start": "node --disable-warning=ExperimentalWarning serveur/index.mjs",
-    "compte": "node --disable-warning=ExperimentalWarning serveur/compte.mjs"
+    "compte": "node --disable-warning=ExperimentalWarning serveur/compte.mjs",
+    "carte": "node outils/carte/carte.mjs"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",
     "hono": "^4.13.23"
+  },
+  "devDependencies": {
+    "jsqr": "^1.4.0",
+    "pngjs": "^7.0.0",
+    "qrcode": "^1.5.4"
   }
 }

@@ -16,7 +16,13 @@ npm run compte -- creer <Prénom>           # affiche l'URL /c/<code>, une seule
 npm run compte -- liste
 npm run compte -- regenerer <id>           # nouveau code, l'ancien et ses cookies sont coupés
 SESSION_SECRET=dev COOKIE_SECURE=false npm start   # http://localhost:8787
+
+# Carte cadeau (Chrome et Poppler : brew install poppler) :
+npm run carte                              # demande le code ou l'URL /c/<code>, sans l'afficher
+pbpaste | npm run carte -- --sortie <dossier>
 ```
+
+La carte sort par défaut dans `~/Documents/bibliotheque-lili-donnees/carte/`, jamais dans le repo : un PDF A6 recto-verso, une feuille A4 avec traits de coupe (imprimer en taille réelle, recto-verso bord long) et deux aperçus PNG. Le QR code de chaque PDF est relu après coup ; s'il ne redonne pas l'URL, la commande échoue.
 
 Variables : `SESSION_SECRET` (obligatoire), `DATA_DIR` (défaut `./donnees`, ignoré par Git), `APP_URL` (base des liens affichés par `compte`), `GOOGLE_BOOKS_KEY` (facultative : sans elle, la recherche se passe de Google Books), `PORT`, `HOST`, `COOKIE_SECURE=false` en local seulement.
 
@@ -42,7 +48,9 @@ app/       front en HTML, CSS et JS, sans build, servi tel quel
   theme.css      couleurs et polices, public
   style.css      l'app connectée
   polices/       Nunito et Fraunces (licence OFL), hébergées ici
-outils/    commandes locales jamais déployées : enregistrement des sources ; à venir : carte cadeau, import…
+outils/    commandes locales jamais déployées
+  carte/         carte cadeau à imprimer (gabarit HTML pur + commande Chrome/pdftoppm)
+  enregistrer-sources.mjs  enregistre les vraies réponses des sources pour les tests
 ```
 
 ### Ajouter des routes
