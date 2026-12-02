@@ -150,7 +150,8 @@ async function lireCode() {
   process.stdin.setRawMode(true);
   process.stdin.resume();
   let saisie = '';
-  for await (const morceau of process.stdin) {
+  // Sans destroyOnReturn: false, sortir de la boucle fermerait le clavier, dont la revue a besoin ensuite.
+  for await (const morceau of process.stdin.iterator({ destroyOnReturn: false })) {
     for (const c of morceau.toString('utf8')) {
       if (c === '\u0003') process.exit(130);
       if (c === '\r' || c === '\n') {
