@@ -131,22 +131,31 @@ test('chaque livre reçoit une confiance : sûr, douteux, introuvable, ou à ret
 test('le quota quotidien de Google Books est respecté : au-delà, Google attend le lendemain', async () => {
   const { b, sources, appeler } = await bancImport({
     enregistrements: ['livre-l-elu-romain-gary'],
-    app: { cleGoogle: 'cle-google-de-test', quotaGoogle: 1 },
+    app: { cleGoogle: 'cle-google-de-test', quotaGoogle: 2 },
   });
   const appelsGoogle = () => sources.appels.filter((a) => a.url.includes('googleapis')).length;
   const chercher = async () => (await appeler('POST', '/api/import/chercher', { titre: "L'elu", auteur: 'Romain Gary' })).corps;
   // Aucune des trois sources n'a ce livre (Gary n'a pas écrit « L'élu »).
+  // Google est demandé deux fois : la requête précise, puis la recherche libre.
   assert.equal((await chercher()).confiance, 'introuvable');
-  assert.equal(appelsGoogle(), 1);
+  assert.equal(appelsGoogle(), 2);
   // Quota atteint : la BnF et Apple répondent seules ; sans l'avis de Google,
   // le livre n'est pas déclaré inconnu mais remis à plus tard.
   const sansGoogle = await chercher();
-  assert.equal(appelsGoogle(), 1);
+  assert.equal(appelsGoogle(), 2);
   assert.deepEqual(sansGoogle.erreurs, ['google']);
   assert.equal(sansGoogle.confiance, 'indisponible');
   b.avancer(24 * 3600 * 1000);
   assert.equal((await chercher()).confiance, 'introuvable');
-  assert.equal(appelsGoogle(), 2);
+  assert.equal(appelsGoogle(), 4);
+});
+
+test('un titre sans ses accents, que la requête précise de Google rate, est retrouvé par la recherche libre', async () => {
+  const { appeler } = await bancImport({ enregistrements: ['livre-la-tombe-de-sa-mere'], app: { cleGoogle: 'cle-google-de-test' } });
+  const { corps } = await appeler('POST', '/api/import/chercher', { titre: 'La tombe de sa mere', auteur: 'Lisa Regan' });
+  assert.equal(corps.confiance, 'sure');
+  assert.equal(corps.livre.titre.toLowerCase(), 'la tombe de sa mère');
+  assert.equal(corps.livre.auteur, 'Lisa Regan');
 });
 
 test('l’import crée des lectures « à trier » sans avis, garde les livres inconnus et ne fait jamais de doublon', async () => {

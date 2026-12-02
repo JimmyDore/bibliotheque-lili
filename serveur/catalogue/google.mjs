@@ -10,8 +10,8 @@ const CHAMPS =
 // Google ne confond pas « nympheas » et « nymphéas » : les mots partent tels que tapés.
 const prefixer = (prefixe, texte) => motsBruts(texte).map((m) => `${prefixe}:${m}`).join(' ');
 
-function url({ titre, auteur }, cle) {
-  const q = [titre && prefixer('intitle', titre), auteur && prefixer('inauthor', auteur)].filter(Boolean).join(' ');
+function url({ titre, auteur, libre }, cle) {
+  const q = libre ? motsBruts(libre).join(' ') : [titre && prefixer('intitle', titre), auteur && prefixer('inauthor', auteur)].filter(Boolean).join(' ');
   const params = new URLSearchParams({ q, printType: 'books', maxResults: '20', fields: CHAMPS });
   // La clé passe en dernier : les enregistrements la retirent de l'adresse.
   params.set('key', cle);
@@ -57,5 +57,8 @@ export const google = {
   parTitre: (titre, cle) => url({ titre }, cle),
   parAuteur: (auteur, cle) => url({ auteur }, cle),
   parTitreEtAuteur: (titre, auteur, cle) => url({ titre, auteur }, cle),
+  // Sans préfixe, Google retrouve « La Tombe de sa mère » depuis « tombe de sa
+  // mere » ; les réponses sont plus larges, à vérifier par titre et auteur.
+  libre: (texte, cle) => url({ libre: texte }, cle),
   lire,
 };

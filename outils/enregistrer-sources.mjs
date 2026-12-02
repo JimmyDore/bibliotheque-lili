@@ -56,6 +56,8 @@ const SCENARIOS = {
   introuvable: (c) => c.chercher('xqzw plouf'),
   'auteur-dk-hood': (c) => c.catalogueAuteur('D.K. Hood'),
   'livre-l-elu-romain-gary': (c) => c.chercherLivre({ titre: "L'elu", auteur: 'Romain Gary' }),
+  // Des accents perdus, comme dans un nom de fichier.
+  'livre-la-tombe-de-sa-mere': (c) => c.chercherLivre({ titre: 'La tombe de sa mere', auteur: 'Lisa Regan' }),
   'auteur-mc-beaton': (c) => c.catalogueAuteur('M.C. Beaton'),
   // Réserve des suggestions (ticket 08) : un auteur par sous-genre.
   'auteur-donna-leon': (c) => c.catalogueAuteur('Donna Leon'),

@@ -154,7 +154,15 @@ export function creerCatalogue({ fetch, maintenant = () => new Date(), attendre 
         () => [{ source: 'google', url: google.parTitreEtAuteur(titrePrincipal(titre), auteur, cleGoogle), lire: (j) => google.lire(j, auteur) }],
       );
       const { editions } = await interroger(demandes, erreurs);
-      return resultat(editions.filter(garder), erreurs);
+      const trouve = resultat(editions.filter(garder), erreurs);
+      if (trouve.livres.length || !cleGoogle) return trouve;
+      // Rien : les noms de fichiers ont perdu leurs accents, que la requête
+      // précise de Google exige. Une recherche libre, avec les mêmes contrôles.
+      const renfort = await interroger(
+        avecGoogle([], erreurs, () => [{ source: 'google', url: google.libre(`${titrePrincipal(titre)} ${auteur}`, cleGoogle), lire: (j) => google.lire(j, auteur) }]),
+        erreurs,
+      );
+      return resultat([...editions, ...renfort.editions].filter(garder), erreurs);
     },
 
     /** Tout ce que la BnF et Apple Books connaissent d'un auteur (et Google si la clé existe). */
