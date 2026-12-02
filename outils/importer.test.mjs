@@ -86,3 +86,29 @@ test('un mauvais code est refusé avant tout import', async () => {
   const { fetch } = await bancCommande();
   await assert.rejects(importer({ base: BASE, code: 'mauvais-code', lignes: LIGNES, fetch, journal: () => {} }), /code refusé/i);
 });
+
+test('une coupure réseau ou un serveur qui redémarre : la requête est refaite, puis l’import s’arrête en disant pourquoi', async () => {
+  const coupure = () => Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNRESET' } });
+  const reponse = (corps) => new Response(JSON.stringify(corps), { status: 200 });
+  const livre = { ligne: 'x.mobi', titre: 'X', auteur: 'Y', serie: null, tome: null, importe: null };
+  const essais = { lecture: 0, decoder: 0 };
+  const fetch = async (url) => {
+    if (url.includes('/c/')) return new Response(null, { status: 302, headers: { 'set-cookie': 'a=b; Path=/' } });
+    if (url.endsWith('/decoder')) return essais.decoder++ ? reponse({ livres: [livre] }) : new Response('', { status: 502 });
+    if (url.endsWith('/chercher')) return reponse({ confiance: 'sure', livre: { id: 1 }, candidats: [] });
+    if (essais.lecture++ < 2) throw coupure();
+    return reponse({ nouvelle: true });
+  };
+  const pauses = [];
+  const options = { base: 'http://x', code: 'c', lignes: ['x.mobi'], journal: () => {}, attendre: async (ms) => pauses.push(ms) };
+  const bilan = await importer({ ...options, fetch });
+  assert.equal(bilan.importes, 1);
+  assert.deepEqual(essais, { lecture: 3, decoder: 2 });
+  assert.equal(pauses.length, 3);
+
+  const enPanne = async (url) => {
+    if (url.includes('/c/')) return new Response(null, { status: 302, headers: { 'set-cookie': 'a=b; Path=/' } });
+    throw coupure();
+  };
+  await assert.rejects(importer({ ...options, fetch: enPanne }), /ECONNRESET.*relance/i);
+});

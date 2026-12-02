@@ -29,6 +29,34 @@ const extraireCode = (saisie) => {
   return texte.includes('/c/') ? texte.slice(texte.lastIndexOf('/c/') + 3).replace(/[/?#].*$/, '') : texte;
 };
 
+// Pauses avant de refaire une requête : environ une minute et demie en tout,
+// le temps que le Wi-Fi revienne ou que le serveur redémarre.
+const PAUSES_MS = [2_000, 5_000, 10_000, 30_000, 45_000];
+const attendreVraiment = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Un fetch qui refait la requête après une coupure réseau ou une passerelle
+ * sans serveur (502 à 504). Sans risque : importer deux fois une ligne ne la
+ * recrée pas.
+ */
+function insister(fetch, { attendre, journal }) {
+  return async (url, init) => {
+    for (let essai = 0; ; essai += 1) {
+      let raison;
+      try {
+        const res = await fetch(url, init);
+        if (![502, 503, 504].includes(res.status)) return res;
+        raison = `HTTP ${res.status}`;
+      } catch (e) {
+        raison = e.cause?.code ?? e.message;
+      }
+      if (essai >= PAUSES_MS.length) throw new Error(`connexion perdue (${raison}). Relance la même commande : ce qui est importé ne sera pas refait.`);
+      journal(`  connexion perdue (${raison}), nouvel essai dans ${PAUSES_MS[essai] / 1000} s`);
+      await attendre(PAUSES_MS[essai]);
+    }
+  };
+}
+
 /** Un client de l'API, connecté au compte par son code. */
 async function connecter({ base, code, fetch }) {
   const res = await fetch(`${base}/c/${encodeURIComponent(extraireCode(code))}`, { redirect: 'manual' });
@@ -55,10 +83,11 @@ async function connecter({ base, code, fetch }) {
  * @param {(livre, resultat) => Promise<{ livreId: number } | { inconnu: true, titre?, auteur?, serie?, tome? } | { corriger: string } | null>} [o.decider]
  *   la revue d'une ligne douteuse ou introuvable ; sans elle, ces lignes sont importées comme livres inconnus
  * @param {(message: string) => void} [o.journal]
+ * @param {(ms: number) => Promise<void>} [o.attendre] pause avant de refaire une requête
  * @returns {Promise<{ importes: number, inconnus: number, aRetenter: string[], passes: string[], dejaFaits: number }>}
  */
-export async function importer({ base, code, lignes, fetch = globalThis.fetch, decider, journal = console.log }) {
-  const api = await connecter({ base: base.replace(/\/+$/, ''), code, fetch });
+export async function importer({ base, code, lignes, fetch = globalThis.fetch, decider, journal = console.log, attendre = attendreVraiment }) {
+  const api = await connecter({ base: base.replace(/\/+$/, ''), code, fetch: insister(fetch, { attendre, journal }) });
   const bilan = { importes: 0, inconnus: 0, aRetenter: [], passes: [], dejaFaits: 0 };
   const decodes = (await api('POST', '/api/import/decoder', { lignes: [...new Set(lignes)] })).livres;
   const aImporter = decodes.filter((l) => !l.importe);
