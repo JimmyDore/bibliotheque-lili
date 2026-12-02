@@ -5,6 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { banc } from './banc.mjs';
+import { ajouterALaReserve } from './reserve.mjs';
 import { rejouer } from './enregistrements/rejouer.mjs';
 
 async function bancImport({ enregistrements = [], app } = {}) {
@@ -220,4 +221,15 @@ test('l’import crée des lectures « à trier » sans avis, garde les livres i
   const autre = await b.compteConnecte('Jimmy');
   const r = await appeler('POST', '/api/import/decoder', { lignes }, autre.cookie);
   assert.ok(r.corps.livres.every((l) => l.importe === null));
+});
+
+test('un livre connu seulement en anglais est retenu avec son résumé à traduire, mais n’entre jamais dans la réserve', async () => {
+  const { b, appeler } = await bancImport({ enregistrements: ['livre-defending-cain'], app: { cleGoogle: 'cle-google-de-test' } });
+  const { corps } = await appeler('POST', '/api/import/chercher', { titre: 'Defending Cain', auteur: 'Ty Patterson' });
+  assert.equal(corps.confiance, 'sure');
+  assert.equal(corps.livre.titre, 'Defending Cain');
+  const { corps: fiche } = await appeler('GET', `/api/livres/${corps.livre.id}`);
+  assert.equal(fiche.provenance, 'Google Books');
+  assert.ok(fiche.resumeOrigine, 'un résumé que Haiku traduira');
+  assert.equal(ajouterALaReserve(b.db, [corps.livre.id], 'test', '2026-12-12T09:00:00Z'), 0);
 });

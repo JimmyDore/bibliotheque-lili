@@ -58,6 +58,8 @@ const SCENARIOS = {
   'livre-l-elu-romain-gary': (c) => c.chercherLivre({ titre: "L'elu", auteur: 'Romain Gary' }),
   // Des accents perdus, comme dans un nom de fichier.
   'livre-la-tombe-de-sa-mere': (c) => c.chercherLivre({ titre: 'La tombe de sa mere', auteur: 'Lisa Regan' }),
+  // Connu seulement en anglais.
+  'livre-defending-cain': (c) => c.chercherLivre({ titre: 'Defending Cain', auteur: 'Ty Patterson' }),
   'auteur-mc-beaton': (c) => c.catalogueAuteur('M.C. Beaton'),
   // Réserve des suggestions (ticket 08) : un auteur par sous-genre.
   'auteur-donna-leon': (c) => c.catalogueAuteur('Donna Leon'),

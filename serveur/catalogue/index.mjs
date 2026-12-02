@@ -162,7 +162,14 @@ export function creerCatalogue({ fetch, maintenant = () => new Date(), attendre 
         avecGoogle([], erreurs, () => [{ source: 'google', url: google.libre(`${titrePrincipal(titre)} ${auteur}`, cleGoogle), lire: (j) => google.lire(j, auteur) }]),
         erreurs,
       );
-      return resultat([...editions, ...renfort.editions].filter(garder), erreurs);
+      const toutes = [...editions, ...renfort.editions].filter(garder);
+      const enFrancais = resultat(toutes, erreurs);
+      if (enFrancais.livres.length) return enFrancais;
+      // Dernier recours : la fiche anglaise de Google (Ty Patterson), dont Haiku
+      // traduit le résumé. Sa langue reste notée : la réserve des suggestions,
+      // qui ne prend que du français, ne la propose jamais.
+      const enAnglais = toutes.filter((e) => e.source === 'google' && e.langue === 'en');
+      return resultat(enAnglais.map((e) => ({ ...e, ecartee: null })), erreurs);
     },
 
     /** Tout ce que la BnF et Apple Books connaissent d'un auteur (et Google si la clé existe). */
