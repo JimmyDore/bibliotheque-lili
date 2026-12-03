@@ -42,11 +42,17 @@ export function rangerLivres(db, groupes, maintenant) {
   return ids.map((id) => livreParId(db, id));
 }
 
-function rangerGroupe(db, { cle, editions }, quand) {
+/** Le livre du catalogue où ranger un groupe d'éditions : même clé, ou une de ses éditions déjà connue. */
+function livreDuGroupe(db, { cle, editions }) {
   const parRef = db.prepare('SELECT livre_id FROM editions WHERE source = ? AND ref = ?');
-  let id =
+  return (
     db.prepare('SELECT id FROM livres WHERE cle = ?').get(cle)?.id ??
-    editions.map((e) => parRef.get(e.source, e.ref)?.livre_id).find(Boolean);
+    editions.map((e) => parRef.get(e.source, e.ref)?.livre_id).find(Boolean)
+  );
+}
+
+function rangerGroupe(db, { cle, editions }, quand) {
+  let id = livreDuGroupe(db, { cle, editions });
   if (!id) {
     const { lastInsertRowid } = db
       .prepare('INSERT INTO livres (cle, titre, cree_le, maj_le) VALUES (?, ?, ?, ?)')
@@ -83,6 +89,79 @@ function rangerGroupe(db, { cle, editions }, quand) {
     db.prepare('DELETE FROM couvertures WHERE livre_id = ? AND octets IS NULL').run(id);
   }
   return id;
+}
+
+// Le plus récent des deux avis (ou statuts) l'emporte ; une lecture vue sur un
+// des deux livres est triée ; deux petits mots différents sont gardés.
+const FUSION_LECTURES = `
+  avis = CASE WHEN lectures.avis IS NULL OR (excluded.avis IS NOT NULL AND excluded.maj_le > lectures.maj_le)
+              THEN excluded.avis ELSE lectures.avis END,
+  mot = CASE WHEN lectures.mot IS NULL OR lectures.mot = excluded.mot THEN excluded.mot
+             WHEN excluded.mot IS NULL THEN lectures.mot
+             ELSE lectures.mot || char(10) || excluded.mot END,
+  a_trier = min(lectures.a_trier, excluded.a_trier),
+  ajoute_le = min(lectures.ajoute_le, excluded.ajoute_le),
+  maj_le = max(lectures.maj_le, excluded.maj_le)`;
+
+/**
+ * Toutes les tables qui pointent vers un livre, et ce que devient leur ligne
+ * quand il est fusionné dans un autre : `deplacer` (aucun conflit possible),
+ * `fusion` (les colonnes, et que faire si le compte a déjà une ligne pour
+ * l'autre livre), ou null (ce que l'autre livre a déjà ou refera : perdu).
+ */
+export const TABLES_DU_LIVRE = {
+  editions: 'deplacer',
+  imports: 'deplacer',
+  suggestions: 'deplacer',
+  lectures: { colonnes: 'avis, mot, a_trier, ajoute_le, maj_le', fusion: FUSION_LECTURES },
+  envies: {
+    colonnes: 'statut, ajoute_le, maj_le',
+    fusion: `statut = CASE WHEN excluded.maj_le > envies.maj_le THEN excluded.statut ELSE envies.statut END,
+      ajoute_le = min(envies.ajoute_le, excluded.ajoute_le), maj_le = max(envies.maj_le, excluded.maj_le)`,
+  },
+  reactions: {
+    colonnes: 'reaction, le',
+    fusion: `reaction = CASE WHEN excluded.le > reactions.le THEN excluded.reaction ELSE reactions.reaction END,
+      le = max(reactions.le, excluded.le)`,
+  },
+  tri_passes: { colonnes: 'passe_le', fusion: 'passe_le = max(tri_passes.passe_le, excluded.passe_le)' },
+  couvertures: null,
+  classements: null,
+  reserve: null,
+  essais: null,
+};
+
+/** Fusionne un livre dans un autre : tout ce que les comptes en ont dit suit, puis il disparaît. */
+function fusionnerLivres(db, id, dans) {
+  for (const [table, regle] of Object.entries(TABLES_DU_LIVRE)) {
+    if (regle === 'deplacer') db.prepare(`UPDATE ${table} SET livre_id = ? WHERE livre_id = ?`).run(dans, id);
+    else if (regle) {
+      db.prepare(
+        `INSERT INTO ${table} (compte_id, livre_id, ${regle.colonnes})
+         SELECT compte_id, ?, ${regle.colonnes} FROM ${table} WHERE livre_id = ?
+         ON CONFLICT (compte_id, livre_id) DO UPDATE SET ${regle.fusion}`,
+      ).run(dans, id);
+    }
+  }
+  db.prepare('DELETE FROM livres WHERE id = ?').run(id);
+}
+
+/**
+ * Rattache à un livre inconnu le groupe d'éditions qu'une source en donne.
+ * Le livre garde son id et prend la clé du groupe, pour que les recherches
+ * suivantes le retrouvent ; si le catalogue a déjà un livre pour ce groupe,
+ * l'inconnu y est fusionné. Rend l'id du livre, ou null (rien n'est touché)
+ * si le livre a disparu ou est devenu connu entre-temps.
+ */
+export function rattacherSource(db, id, groupe, maintenant) {
+  return enTransaction(db, () => {
+    if (!livreParId(db, id) || estConnu(db, id)) return null;
+    const existant = livreDuGroupe(db, groupe);
+    if (!existant) db.prepare('UPDATE livres SET cle = ? WHERE id = ?').run(groupe.cle, id);
+    else if (existant !== id) fusionnerLivres(db, id, existant);
+    const [livre] = rangerLivres(db, [groupe], maintenant);
+    return livre.id;
+  });
 }
 
 /**

@@ -72,6 +72,7 @@ serveur/   Node + Hono + node:sqlite
   reserve.mjs    réserve des suggestions, et les candidats d'un compte (exclusions)
   collecte.mjs   collecte de la réserve par familles de requêtes, par tranches
   collecte-nocturne.mjs  la collecte de chaque nuit, à heure fixe (heure de Paris)
+  nouvel-essai.mjs  recherche à nouveau, la nuit, les livres importés sans source
   signal-hub.mjs le ping au Hub de Jimmy (début, puis code de sortie), comme hub-run
   collecte-commande.mjs  la commande `npm run collecte`
   profil.mjs     profil d'un compte : poids des auteurs, sous-genres, auteurs proches, amorce
@@ -182,6 +183,8 @@ La commande `npm run import` n'appelle que trois routes, qui sont son seam de te
 - `PUT /api/import/lecture { ligne, livreId?, titre, auteur, serie, tome }` : lecture « à trier » sur le livre choisi, ou, sans `livreId`, sur un **livre inconnu** fait du nom de fichier. Une ligne déjà importée par le compte n'est pas refaite (table `imports`).
 
 Le nom de fichier devient une édition de `source = 'fichier'` (titre, auteur, série et tome du nom ; `ref` = la ligne). `composerLivre` ne s'en sert qu'en dernier recours : titre et auteur d'un livre inconnu, série et tome quand aucune source n'en donne. Un livre **inconnu** n'a que des éditions « fichier » : `estConnu(db, id)` et la condition SQL `SQL_LIVRE_CONNU` (serveur/livres.mjs) le disent, et la fiche porte `connu`. Les suggestions écartent les livres inconnus (`candidatsDuCompte`, serveur/reserve.mjs). Si une source trouve plus tard le même titre et auteur, il rejoint le même livre (même clé) et devient connu.
+
+**Nouvel essai des livres sans source** (`essayerSansSource`, serveur/nouvel-essai.mjs) : après chaque collecte nocturne et son ping au Hub, 5 livres inconnus (avec un auteur, et dans les lectures ou la liste d'un compte) sont recherchés comme à l'import, à tour de rôle (table `essais` : date du dernier essai). Seul un résultat `sure` est rattaché, par `rattacherSource` (serveur/livres.mjs) : le livre garde son id et prend la clé de la source ; si le catalogue a déjà un livre pour elle, l'inconnu y est fusionné, avec lectures, avis, petits mots, liste et lignes d'import de tous les comptes. Une table qui pointe vers `livres` doit figurer dans `TABLES_DU_LIVRE` (un test le vérifie). Une source en panne arrête les essais de la nuit ; si la collecte s'est arrêtée, ils sont sautés. Leur échec n'est que noté au journal.
 
 Séries : `livres.serie` et `livres.tome` viennent des sources d'abord (série BnF, puis titre Apple ou Google « Hamish Macbeth 15 - … », « … (Série - tome 3) »), du nom de fichier sinon. Une série est `cleSerie(nom, auteur)` (serveur/catalogue/texte.mjs) : le nom normalisé sans articles ni habillage (« enquête », « thriller », « série », « tome »…) et `cleAuteur(auteur)`. « Une enquête du commissaire Dupin » (BnF) et « Commissaire Dupin » (fichier), ou « Agatha Raisin enquête » (Apple) et « Agatha Raisin » (fichier), sont donc la même série. Le nom affiché vient de la première mention ; le tome, de la première mention de la même série qui en donne un (un nom de fichier complète le tome que la BnF tait).
 

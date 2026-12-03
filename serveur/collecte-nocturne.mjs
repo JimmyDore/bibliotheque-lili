@@ -13,7 +13,9 @@
 //
 // Chaque nuit est signalée au Hub (tâche `library-collecte`, voir
 // signal-hub.mjs) : un ping au début, puis 0 si la nuit est faite, 1 si une
-// source l'arrête, 2 sur une exception. `passer({ aLaMain: true })` lance le
+// source l'arrête, 2 sur une exception. Après ce ping, quelques livres sans
+// source sont recherchés à nouveau (nouvel-essai.mjs) : quoi qu'il leur arrive,
+// la nuit est déjà faite et signalée. `passer({ aLaMain: true })` lance le
 // passage tout de suite, hors de la nuit, sans la compter comme faite.
 import { aParis } from './paris.mjs';
 import { creerSignalHub } from './signal-hub.mjs';
@@ -31,6 +33,8 @@ const PAR_TRANCHE = 20;
  * @param {import('node:sqlite').DatabaseSync} o.db
  * @param {(options: object) => Promise<{ faites: string[], nouveaux: number, restantes: number, arret: object | null }>} o.collecte
  *   une tranche de collecte (app.collecte)
+ * @param {() => Promise<{ essayes: number, retrouves: number }>} [o.essayerSansSource]
+ *   le nouvel essai des livres sans source ; sauté si une source a arrêté la collecte
  * @param {() => Date} o.maintenant
  * @param {string} [o.heure] début de la nuit de collecte, heure de Paris (HH:MM)
  * @param {string} [o.fin] passé cette heure, une nuit manquée n'est plus rattrapée
@@ -43,6 +47,7 @@ const PAR_TRANCHE = 20;
 export function creerCollecteNocturne({
   db,
   collecte,
+  essayerSansSource = null,
   maintenant,
   heure = '03:30',
   fin = '07:00',
@@ -88,7 +93,20 @@ export function creerCollecteNocturne({
         '.',
     );
     await signal.fin(TACHE_HUB, bilan.arret ? 1 : 0, pourLeHub(bilan));
-    return bilan;
+    return { ...bilan, essais: bilan.arret ? null : await essais() };
+  }
+
+  /** Le nouvel essai des livres sans source ; un échec n'est que noté au journal. */
+  async function essais() {
+    if (!essayerSansSource) return null;
+    try {
+      const bilan = await essayerSansSource();
+      if (bilan.essayes) journal(`Livres sans source : ${bilan.essayes} recherchés à nouveau, ${bilan.retrouves} retrouvés.`);
+      return bilan;
+    } catch (e) {
+      journal(`Livres sans source : nouvel essai en échec : ${sansCle(e?.message ?? String(e))}`);
+      return null;
+    }
   }
 
   async function tranches() {

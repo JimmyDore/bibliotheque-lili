@@ -24,6 +24,7 @@ import { routesTri } from './routes-tri.mjs';
 import { creerEnrichisseur } from './enrichissement.mjs';
 import { creerCollecte, FAMILLES } from './collecte.mjs';
 import { creerCollecteNocturne } from './collecte-nocturne.mjs';
+import { essayerSansSource } from './nouvel-essai.mjs';
 import { URL_HUB } from './signal-hub.mjs';
 import { routesSuggestions } from './routes-suggestions.mjs';
 import { scriptServiceWorker } from './sw.mjs';
@@ -127,6 +128,7 @@ export function creerApp({
   app.collecteNocturne = creerCollecteNocturne({
     db,
     collecte: app.collecte,
+    essayerSansSource: () => essayerSansSource(deps),
     maintenant,
     heure: heureCollecte,
     hub: { url: urlHub, jeton: jetonHub, fetch },

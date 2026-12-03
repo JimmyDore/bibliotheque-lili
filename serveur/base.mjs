@@ -176,6 +176,13 @@ CREATE TABLE IF NOT EXISTS imports (
   PRIMARY KEY (compte_id, ligne)
 );
 
+-- Dernier essai de retrouver un livre importé que les sources ne connaissaient
+-- pas (serveur/nouvel-essai.mjs) ; il donne le tour de chaque livre.
+CREATE TABLE IF NOT EXISTS essais (
+  livre_id  INTEGER PRIMARY KEY REFERENCES livres(id) ON DELETE CASCADE,
+  essaye_le TEXT    NOT NULL
+);
+
 -- Écran de tri (serveur/tri.mjs) : les livres « passés », remis en fin de file,
 -- et le jour où le compte a dit « J'arrête pour aujourd'hui ».
 CREATE TABLE IF NOT EXISTS tri_passes (
