@@ -5,8 +5,11 @@
 // est le plus petit tome connu des sources, ni lu, ni dans Ma liste, ni écarté
 // par « Pas pour moi », au-dessus du plus haut tome lu. Une série dont les deux
 // derniers tomes lus sont « Bof » ne propose plus rien, pas plus qu'une série
-// dont aucune source ne connaît les tomes.
+// dont aucune source ne connaît les tomes, ni une série dont tous les tomes lus
+// sont classés jeunesse. Un tome jeunesse isolé garde sa place : on ne saute pas
+// par-dessus (reserve.mjs l'écarte des suggestions).
 import { cleSerie, normaliser } from './catalogue/texte.mjs';
+import { SQL_LIVRES_JEUNESSE } from './classements.mjs';
 import { SQL_LIVRE_CONNU } from './livres.mjs';
 
 /**
@@ -16,7 +19,7 @@ export function tomesSuivants(db, compteId) {
   const livres = db
     .prepare(
       `SELECT livres.id, livres.serie, livres.tome, livres.auteur, ${SQL_LIVRE_CONNU} AS connu,
-              x.livre_id IS NOT NULL AS lu, x.avis,
+              x.livre_id IS NOT NULL AS lu, x.avis, livres.id IN ${SQL_LIVRES_JEUNESSE} AS jeunesse,
               EXISTS (SELECT 1 FROM envies e WHERE e.compte_id = ? AND e.livre_id = livres.id) AS enListe,
               EXISTS (SELECT 1 FROM reactions r WHERE r.compte_id = ? AND r.livre_id = livres.id AND r.reaction = 'pas-pour-moi') AS ecarte
        FROM livres LEFT JOIN lectures x ON x.livre_id = livres.id AND x.compte_id = ?
@@ -35,7 +38,7 @@ export function tomesSuivants(db, compteId) {
   const suivants = new Map();
   for (const tomes of parSerie.values()) {
     const lus = tomes.filter((l) => l.lu).sort((a, b) => a.tome - b.tome);
-    if (!lus.length) continue;
+    if (lus.every((l) => l.jeunesse)) continue; // aucun tome lu, ou une série jeunesse
     // Deux « Bof » de suite : elle n'a plus envie de cette série.
     if (lus.length >= 2 && lus.slice(-2).every((l) => l.avis === 'bof')) continue;
     const plusHaut = lus.at(-1).tome;

@@ -1,8 +1,9 @@
 // Profil d'un compte, tiré de ses lectures et de ses réactions : le poids de
 // chaque auteur, la répartition des sous-genres, et les éditeurs et
 // collections des livres aimés (pour les auteurs proches). Un compte sans
-// lectures part d'une amorce d'auteurs.
+// lectures part d'une amorce d'auteurs. Les livres jeunesse n'y comptent pas.
 import { cleAuteur, normaliser } from './catalogue/texte.mjs';
+import { SQL_LIVRES_JEUNESSE } from './classements.mjs';
 
 /** Amorce d'un compte sans lectures ni amorce à lui : des auteurs connus des sources. */
 export const AMORCE_PAR_DEFAUT = ['M.C. Beaton', 'Donna Leon', 'Jean-Luc Bannalec', 'D.K. Hood', 'Virginie Grimaldi'];
@@ -45,14 +46,14 @@ export function profilDuCompte(db, compteId) {
               (SELECT json_group_array(json_object('editeur', e.editeur, 'collection', e.collection))
                  FROM editions e WHERE e.livre_id = l.id) AS editions
        FROM lectures x JOIN livres l ON l.id = x.livre_id LEFT JOIN classements c ON c.livre_id = l.id
-       WHERE x.compte_id = ?`,
+       WHERE x.compte_id = ? AND x.livre_id NOT IN ${SQL_LIVRES_JEUNESSE}`,
     )
     .all(compteId);
   const reactions = db
     .prepare(
       `SELECT l.auteur, x.reaction, c.sous_genre AS sousGenre
        FROM reactions x JOIN livres l ON l.id = x.livre_id LEFT JOIN classements c ON c.livre_id = l.id
-       WHERE x.compte_id = ?`,
+       WHERE x.compte_id = ? AND x.livre_id NOT IN ${SQL_LIVRES_JEUNESSE}`,
     )
     .all(compteId);
 

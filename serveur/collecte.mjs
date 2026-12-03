@@ -19,12 +19,16 @@
 //
 // La collecte nocturne (serveur/collecte-nocturne.mjs) enchaîne les tranches
 // chaque nuit ; `npm run collecte` en lance une à la main.
+import { SQL_LIVRES_JEUNESSE } from './classements.mjs';
 import { rangerLivres } from './livres.mjs';
 import { normaliser } from './catalogue/index.mjs';
 import { ajouterALaReserve } from './reserve.mjs';
 import { amorceDuCompte, cleDAuteur } from './profil.mjs';
 
-/** Les auteurs lus par les comptes, les plus aimés et les plus lus d'abord ; l'amorce des comptes sans lectures. */
+/**
+ * Les auteurs lus par les comptes, les plus aimés et les plus lus d'abord ;
+ * l'amorce des comptes sans lectures. Les lectures jeunesse ne comptent pas.
+ */
 export function auteursACollecter(db) {
   const auteurs = new Map(); // cle → { nom, aimes, lus }
   const compter = (nom, aimes, lus) => {
@@ -38,11 +42,13 @@ export function auteursACollecter(db) {
   const lignes = db
     .prepare(
       `SELECT l.auteur, sum(x.avis = 'aime') AS aimes, sum(x.avis IS NULL OR x.avis = 'aime') AS lus
-       FROM lectures x JOIN livres l ON l.id = x.livre_id GROUP BY l.auteur`,
+       FROM lectures x JOIN livres l ON l.id = x.livre_id
+       WHERE x.livre_id NOT IN ${SQL_LIVRES_JEUNESSE} GROUP BY l.auteur`,
     )
     .all();
   for (const l of lignes) compter(l.auteur, l.aimes, l.lus);
-  const sansLectures = db.prepare('SELECT id FROM comptes WHERE id NOT IN (SELECT compte_id FROM lectures)').all();
+  const sansLectures = db.prepare(`SELECT id FROM comptes WHERE id NOT IN (SELECT compte_id FROM lectures WHERE livre_id NOT IN ${SQL_LIVRES_JEUNESSE})`)
+    .all();
   for (const { id } of sansLectures) for (const nom of amorceDuCompte(db, id)) compter(nom, 0, 0);
   return [...auteurs.values()].sort((a, b) => b.aimes - a.aimes || b.lus - a.lus || a.nom.localeCompare(b.nom)).map((a) => a.nom);
 }
@@ -63,7 +69,7 @@ const generaliste = (nom) => GENERALISTES.has(sansArticle(nom));
  * Auteurs proches : les éditeurs et collections des livres aimés (par tous
  * les comptes), les plus aimés d'abord. Une collection qui n'est qu'une série
  * d'un auteur (« Une enquête du commissaire Brunetti ») ne dit rien d'un
- * autre auteur ; un éditeur généraliste non plus.
+ * autre auteur ; un éditeur généraliste ou un livre jeunesse non plus.
  */
 export function prochesACollecter(db) {
   const lignes = db
@@ -71,6 +77,7 @@ export function prochesACollecter(db) {
       `SELECT e.editeur, e.collection, l.auteur, count(DISTINCT x.livre_id) AS aimes
        FROM lectures x JOIN livres l ON l.id = x.livre_id JOIN editions e ON e.livre_id = l.id
        WHERE x.avis = 'aime' AND e.source = 'bnf' AND e.ecartee IS NULL
+         AND x.livre_id NOT IN ${SQL_LIVRES_JEUNESSE}
        GROUP BY e.editeur, e.collection, l.auteur`,
     )
     .all();

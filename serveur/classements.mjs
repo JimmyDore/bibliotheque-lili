@@ -11,6 +11,13 @@ export const SOUS_GENRES_POLAR = ['polar régional', 'cosy', 'thriller', 'polar 
 export const TONS = ['léger', 'mixte', 'sombre'];
 
 /**
+ * Les livres jeunesse, en sous-requête SQL (`livre_id NOT IN …`). Les
+ * suggestions les ignorent : ni candidats (reserve.mjs), ni comptés dans le
+ * profil, les tomes suivants et la collecte quand ils sont lus.
+ */
+export const SQL_LIVRES_JEUNESSE = '(SELECT livre_id FROM classements WHERE jeunesse = 1)';
+
+/**
  * Le classement d'un livre, ou null s'il n'a pas encore été classé.
  * @returns {{ genre: string, sousGenre: string, chats: boolean, ton: string, jeunesse: boolean,
  *   par: 'haiku' | 'secours', resume: string | null, resumeLu: string | null } | null}

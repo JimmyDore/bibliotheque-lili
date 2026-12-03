@@ -2,6 +2,7 @@
 // Elle est partagée entre les comptes ; les exclusions propres à un compte
 // (lu, en liste, écarté) se font au tirage.
 
+import { SQL_LIVRES_JEUNESSE } from './classements.mjs';
 import { SQL_LIVRE_CONNU } from './livres.mjs';
 import { detecteurDeSeries } from './series.mjs';
 
@@ -27,7 +28,8 @@ export function ajouterALaReserve(db, livreIds, origine, quand) {
  * Les livres de la réserve qu'un compte peut se voir suggérer : connus (au
  * moins une édition d'une source, pas seulement le nom de fichier d'un
  * import : SQL_LIVRE_CONNU), ni lus, ni dans Ma liste, ni écartés par
- * « Pas pour moi », ni simples noms de série (detecteurDeSeries). Chaque livre porte son classement et, de ses éditions,
+ * « Pas pour moi », ni livres jeunesse, ni simples noms de série
+ * (detecteurDeSeries). Chaque livre porte son classement et, de ses éditions,
  * éditeurs, collections et popularité.
  *
  * `annee` est l'année de première parution : les sources datent parfois un
@@ -44,7 +46,7 @@ export function candidatsDuCompte(db, compteId) {
               min(livres.annee, coalesce((SELECT min(s.annee) FROM livres s
                  WHERE livres.serie IS NOT NULL AND livres.tome IS NOT NULL AND lower(s.serie) = lower(livres.serie)
                    AND lower(s.auteur) = lower(livres.auteur) AND s.tome > livres.tome), livres.annee)) AS annee,
-              c.sous_genre AS sousGenre, c.chats, c.jeunesse, c.resume AS resumeReecrit,
+              c.sous_genre AS sousGenre, c.chats, c.resume AS resumeReecrit,
               (SELECT json_group_array(json_object('source', e.source, 'editeur', e.editeur, 'collection', e.collection,
                                                    'annee', e.annee, 'isbn', e.isbn, 'infos', json(e.infos)))
                  FROM editions e WHERE e.livre_id = livres.id) AS editions
@@ -53,11 +55,12 @@ export function candidatsDuCompte(db, compteId) {
        LEFT JOIN classements c ON c.livre_id = livres.id
        WHERE ${SQL_LIVRE_CONNU}
          AND ${EN_FRANCAIS}
+         AND livres.id NOT IN ${SQL_LIVRES_JEUNESSE}
          AND NOT EXISTS (SELECT 1 FROM lectures x WHERE x.compte_id = ? AND x.livre_id = livres.id)
          AND NOT EXISTS (SELECT 1 FROM envies x WHERE x.compte_id = ? AND x.livre_id = livres.id)
          AND NOT EXISTS (SELECT 1 FROM reactions x WHERE x.compte_id = ? AND x.livre_id = livres.id AND x.reaction = 'pas-pour-moi')`,
     )
     .all(compteId, compteId, compteId)
-    .map((l) => ({ ...l, chats: Boolean(l.chats), jeunesse: Boolean(l.jeunesse), editions: JSON.parse(l.editions) }))
+    .map((l) => ({ ...l, chats: Boolean(l.chats), editions: JSON.parse(l.editions) }))
     .filter((l) => !estNomDeSerie(l));
 }
