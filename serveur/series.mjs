@@ -6,7 +6,7 @@
 // par « Pas pour moi », au-dessus du plus haut tome lu. Une série dont les deux
 // derniers tomes lus sont « Bof » ne propose plus rien, pas plus qu'une série
 // dont aucune source ne connaît les tomes.
-import { cleSerie } from './catalogue/texte.mjs';
+import { cleSerie, normaliser } from './catalogue/texte.mjs';
 import { SQL_LIVRE_CONNU } from './livres.mjs';
 
 /**
@@ -45,6 +45,31 @@ export function tomesSuivants(db, compteId) {
     if (suivant) suivants.set(suivant.id, { serie: suivant.serie, tome: suivant.tome });
   }
   return suivants;
+}
+
+// « Une enquête du commissaire Dupin », « Les enquêtes de Solène Melchior »,
+// « Enquêtes en Bretagne » ; pas « Une enquête à Locmaria », un vrai titre.
+const FORME_DE_SERIE = /^(?:une (?:nouvelle )?enquete|(?:les )?(?:nouvelles )?enquetes) (?:de|du|d|des|en) /;
+
+/**
+ * Rend `estNomDeSerie(livre)` : le livre n'est que le nom d'une série. Les
+ * sources en donnent : la BnF a une notice pour l'ensemble d'une série, sans
+ * ISBN ni résumé, et Apple ou Google mettent parfois la série à la place du
+ * titre. Porter le nom d'une série de son auteur ne suffit pas : le premier
+ * tome le fait souvent (« Graine d'écume »). `livre` porte titre, auteur,
+ * resume et editions ({ source, isbn }).
+ */
+export function detecteurDeSeries(db) {
+  const series = new Set(
+    db.prepare('SELECT DISTINCT serie, auteur FROM livres WHERE serie IS NOT NULL').all().map((l) => cleSerie(l.serie, l.auteur)),
+  );
+  return ({ titre, auteur, resume, editions }) => {
+    const t = normaliser(titre);
+    if (FORME_DE_SERIE.test(t)) return true;
+    if (!series.has(cleSerie(titre, auteur))) return false;
+    const noticeDEnsemble = !resume && editions.every((e) => e.source === 'fichier' || (e.source === 'bnf' && !e.isbn));
+    return noticeDEnsemble || /\benquetes?\b/.test(t);
+  };
 }
 
 /**

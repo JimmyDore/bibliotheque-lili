@@ -5,6 +5,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { banc } from './banc.mjs';
+import { rangerLivres } from './livres.mjs';
+import { ajouterALaReserve, candidatsDuCompte } from './reserve.mjs';
 import { rejouer } from './enregistrements/rejouer.mjs';
 
 /** Un banc et une lectrice connectée ; `app` part tel quel à creerApp. */
@@ -50,6 +52,42 @@ test('la réserve ne garde que des livres en français, même quand Apple ne dit
   for (const etranger of ['Ik aanbid je', 'De vuurproef', 'Trace Elements', 'Death at La Fenice', 'Feuerprobe', 'Muerte en La Fenice', 'Sang a les pedres', 'Evigt ung']) {
     assert.ok(!titres.includes(etranger), `${etranger} ne doit pas être suggéré`);
   }
+});
+
+test('un nom de série n’est jamais suggéré comme un livre, ses tomes le restent', async () => {
+  for (const [auteur, enregistrement, serie] of [
+    ['Jean-Luc Bannalec', 'auteur-jean-luc-bannalec', /^une enquête du commissaire dupin$/i],
+    ['Donna Leon', 'auteur-donna-leon', /enquêtes? du commissaire brunetti$/i],
+    ['M.C. Beaton', 'auteur-mc-beaton', /^agatha raisin enquête$/i],
+  ]) {
+    const n = await bancNuit({ enregistrements: [enregistrement], app: { famillesCollecte: ['auteurs-lus'] } });
+    const livres = await n.livresDe(auteur);
+    assert.ok(livres.some((l) => serie.test(l.titre)), `la source donne bien ce faux livre (${auteur})`);
+    await n.lu(livres.find((l) => !serie.test(l.titre)).id, 'aime');
+    await n.b.app.collecte();
+    const titres = (await n.toutes()).map((s) => s.titre);
+    assert.ok(titres.length >= 5, `${titres.length} suggestions pour ${auteur}`);
+    assert.deepEqual(titres.filter((t) => serie.test(t)), []);
+  }
+});
+
+test('un vrai livre qui ressemble à un nom de série reste suggéré', async () => {
+  const n = await bancNuit();
+  const ranger = (titre, autres = {}) => {
+    const edition = { source: 'bnf', ref: titre, titre, auteur: 'Anne Auteur', langue: 'fre', infos: {}, ...autres };
+    const ids = rangerLivres(n.b.db, [{ cle: titre, editions: [edition] }], n.b.maintenant).map((l) => l.id);
+    ajouterALaReserve(n.b.db, ids, 'test', '2026-12-12T09:00:00Z');
+  };
+  ranger("Le tome deux", { serie: "Graine d'écume", tome: 2, isbn: '1' });
+  ranger("Graine d'écume", { isbn: '2' }); // le premier tome porte le nom de la série
+  ranger('Vieux roman sans ISBN');
+  ranger('Une enquête à Locmaria', { isbn: '3' });
+  ranger("La Première Enquête d'Agatha", { isbn: '4' });
+  ranger('Autre tome', { serie: 'Les détectives du port', tome: 1, isbn: '5' });
+  ranger('Les détectives du port'); // la notice d'ensemble : ni ISBN, ni résumé
+  ranger('Les enquêtes de Solène', { isbn: '6' });
+  const titres = candidatsDuCompte(n.b.db, 1).map((l) => l.titre);
+  assert.deepEqual(titres.sort(), ['Autre tome', "Graine d'écume", "La Première Enquête d'Agatha", 'Le tome deux', 'Une enquête à Locmaria', 'Vieux roman sans ISBN']);
 });
 
 test('une réédition ne passe pas pour une nouveauté : l’année retenue est celle de la première parution', async () => {
