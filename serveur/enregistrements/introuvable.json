@@ -27,7 +27,7 @@
    "corps": "{}\n"
   },
   {
-   "url": "https://www.googleapis.com/books/v1/volumes?q=inauthor%3Axqzw+inauthor%3Aplouf&printType=books&maxResults=20&fields=items%28id%2CvolumeInfo%28title%2Csubtitle%2Cauthors%2Cpublisher%2CpublishedDate%2Cdescription%2CindustryIdentifiers%2Ccategories%2CaverageRating%2CratingsCount%2CimageLinks%2Fthumbnail%2Clanguage%29%29",
+   "url": "https://www.googleapis.com/books/v1/volumes?q=xqzw+plouf&printType=books&maxResults=20&fields=items%28id%2CvolumeInfo%28title%2Csubtitle%2Cauthors%2Cpublisher%2CpublishedDate%2Cdescription%2CindustryIdentifiers%2Ccategories%2CaverageRating%2CratingsCount%2CimageLinks%2Fthumbnail%2Clanguage%29%29",
    "statut": 200,
    "type": "application/json; charset=UTF-8",
    "corps": "{}\n"

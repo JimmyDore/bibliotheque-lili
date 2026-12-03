@@ -173,6 +173,36 @@ test('avec la clé, Google Books complète une recherche qui donne peu de livres
   assert.ok(appelsGoogle.every((a) => new URL(a.url).searchParams.get('key') === CLE_TEST));
 });
 
+test('l’onglet Chercher retrouve un livre que seul Google connaît : accents oubliés, petits mots, titre et auteur', async () => {
+  const { chercher, sources } = await bancAvec(['chercher-titres-google']);
+  for (const [q, titre, auteur] of [
+    ['la tombe de sa mere', /^la tombe de sa mère$/i, /^Lisa Regan$/],
+    ['pas un doute', /^pas un doute$/i, /Hood$/],
+    ['pas un doute hood', /^pas un doute$/i, /Hood$/],
+  ]) {
+    const avant = sources.appels.length;
+    const { livres, erreurs } = await chercher({ q });
+    assert.deepEqual(erreurs, [], q);
+    assert.match(livres[0]?.titre ?? '', titre, q);
+    assert.match(livres[0].auteur, auteur, q);
+    // Le quota de Google est partagé avec la collecte : deux appels au plus par recherche.
+    const google = sources.appels.slice(avant).filter((a) => a.url.includes('googleapis'));
+    assert.ok(google.length <= 2, `${google.length} appels à Google pour « ${q} »`);
+  }
+});
+
+test('la recherche libre de Google ne fait pas remonter de fiches anglaises dans l’onglet Chercher', async () => {
+  const livre = { id: 'x', volumeInfo: { title: 'Defending Cain', authors: ['Ty Patterson'], language: 'en', description: 'A thriller.' } };
+  const b = banc({
+    fetch: async (url) =>
+      String(url).includes('googleapis') ? Response.json({ items: [livre] }) : new Response('{"results":[]}', { status: 200 }),
+    app: { cleGoogle: CLE_TEST },
+  });
+  const lili = await b.compteConnecte('Lili');
+  const res = await b.requete('/api/chercher?q=defending+cain', { cookie: lili.cookie, accept: 'application/json' });
+  assert.deepEqual((await res.json()).livres, []);
+});
+
 test('une source en panne n’empêche pas les autres de répondre', async () => {
   const { b, lili } = await bancAvec(['nympheas-noirs']);
   const sources = rejouer('nympheas-noirs');

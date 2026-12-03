@@ -111,7 +111,7 @@ Dans `serveur/`, seul `config.mjs` lit `process.env` : une nouvelle variable s�
 
 `creerCatalogue({ fetch, maintenant, attendre, cleGoogle })` dans `serveur/catalogue/index.mjs`. L'app en crée un seul (`deps.catalogue`) : ses files d'attente espacent les appels (BnF 500 ms, Apple 20 par minute, Google 200 ms), avec un User-Agent générique.
 
-- `chercher(q)` : recherche libre (titre, auteur, série ou un peu de tout) ; Google Books seulement avec la clé et si BnF + Apple donnent moins de 8 livres.
+- `chercher(q)` : recherche libre (titre, auteur, série ou un peu de tout) ; Google Books seulement avec la clé et si BnF + Apple donnent moins de 8 livres (deux appels : les mots dans le titre, puis le texte tel que tapé, qui pardonne les accents oubliés et accepte titre et auteur ensemble).
 - `chercherLivre({ titre, auteur })` : un livre précis ; un résultat n'est gardé que si le titre **et** l'auteur correspondent (pour l'import).
 - `catalogueAuteur(auteur)` : tout ce que la BnF, Apple (et Google) connaissent d'un auteur, sans les homonymes approximatifs (pour la collecte et les séries).
 - `parutions({ editeur, collections, depuis })`, `parMotDuTitre(mot, { depuis })` : les notices BnF d'un éditeur, d'une collection ou dont le titre porte un mot, créées ou modifiées depuis une date (pour la collecte).

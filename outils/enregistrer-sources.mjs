@@ -53,6 +53,10 @@ const SCENARIOS = {
   'elea-voyage': (c) => c.chercher('elea voyage'),
   'agatha-raisin': (c) => c.chercher('agatha raisin'),
   'un-homme-au-grand-coeur': (c) => c.chercher('un homme au grand coeur'),
+  // Onglet Chercher : un titre sans ses accents, un titre de petits mots, un titre et un auteur.
+  'chercher-titres-google': async (c) => {
+    for (const q of ['la tombe de sa mere', 'pas un doute', 'pas un doute hood']) await c.chercher(q);
+  },
   introuvable: (c) => c.chercher('xqzw plouf'),
   'auteur-dk-hood': (c) => c.catalogueAuteur('D.K. Hood'),
   'livre-l-elu-romain-gary': (c) => c.chercherLivre({ titre: "L'elu", auteur: 'Romain Gary' }),

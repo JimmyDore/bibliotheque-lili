@@ -127,9 +127,13 @@ export function creerCatalogue({ fetch, maintenant = () => new Date(), attendre 
       let editions = premiere.editions.filter(garder);
       const erreurs = premiere.erreurs;
       if (cleGoogle && regrouper(editions).length < PEU_DE_RESULTATS) {
+        // Par titre, pour les titres de petits mots (« Pas un doute ») que la
+        // recherche libre noie ; libre, pour les accents oubliés et le titre
+        // suivi de l'auteur. Un auteur seul se passe de Google : la BnF et
+        // Apple en donnent assez, et la recherche libre le trouve aussi.
         const demandes = avecGoogle([], erreurs, () => [
           { source: 'google', url: google.parTitre(q, cleGoogle), lire: (j) => google.lire(j, q) },
-          { source: 'google', url: google.parAuteur(q, cleGoogle), lire: (j) => google.lire(j, q) },
+          { source: 'google', url: google.libre(q, cleGoogle), lire: (j) => google.lire(j, q) },
         ]);
         const renfort = await interroger(demandes, erreurs);
         editions = editions.concat(renfort.editions.filter(garder));
