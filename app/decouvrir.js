@@ -1,7 +1,8 @@
 // Onglet À découvrir : les 3 suggestions du jour, « Encore », et sur chaque
-// suggestion « Ça me tente » (dans Ma liste) ou « Pas pour moi » (écartée).
+// suggestion (une carte à la fois, on fait glisser) « Ça me tente » (dans Ma liste) ou « Pas pour moi » (écartée).
 import { api, annoncerEtat, texteEtat } from './etat.js';
 import { carte } from './chercher.js';
+import { bouton, teinter } from './rendu.js';
 
 const panneau = document.querySelector('[data-panneau="decouvrir"]');
 const liste = panneau.querySelector('[data-suggestions]');
@@ -10,20 +11,11 @@ const boutonEncore = panneau.querySelector('[data-encore]');
 
 let jourAffiche = null;
 
-const bouton = (texte, classe, action) => {
-  const b = document.createElement('button');
-  b.type = 'button';
-  b.className = classe;
-  b.textContent = texte;
-  b.dataset.action = ''; // écrit sur le serveur : désactivé hors connexion (hors-ligne.js)
-  b.addEventListener('click', action);
-  return b;
-};
-
 function suggestion(livre) {
   const li = document.createElement('li');
   li.className = 'suggestion';
   li.dataset.livreId = livre.id;
+  teinter(li, livre.couverture);
   const raison = document.createElement('span');
   raison.className = 'suggestion-raison';
   raison.textContent = livre.raison;
@@ -50,7 +42,7 @@ function poserBoutons(pied, livre) {
   }
   pied.className = 'suggestion-boutons';
   pied.replaceChildren(
-    bouton('💛 Ça me tente', 'action-principale', () => reagir(livre, 'tente', pied)),
+    bouton('Ça me tente', 'action-principale', () => reagir(livre, 'tente', pied), { icone: 'coeur' }),
     bouton('Pas pour moi', 'action-secondaire', () => reagir(livre, 'pas-pour-moi', pied)),
   );
 }
@@ -91,7 +83,7 @@ boutonEncore.addEventListener('click', async () => {
     liste.append(...r.suggestions.map(suggestion));
     etat.textContent = r.message ?? '';
     if (!r.suggestions.length) boutonEncore.hidden = true;
-    else liste.children[liste.children.length - r.suggestions.length]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    else liste.children[liste.children.length - r.suggestions.length]?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
   } catch {
     etat.textContent = 'Pas d’autres idées pour l’instant. Vérifie la connexion et réessaie.';
   } finally {

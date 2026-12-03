@@ -53,7 +53,6 @@ function afficherInvite() {
       <img src="/icones/icone-192.png" alt="" width="64" height="64">
       <div>
         <h2 id="installer-titre">Garde ta bibliothèque sur ton écran d’accueil</h2>
-        <p>Tu l’ouvriras d’un geste, comme une vraie app, même sans réseau.</p>
       </div>
     </div>
     <div class="installer-actions">

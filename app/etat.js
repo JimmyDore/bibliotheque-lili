@@ -4,24 +4,24 @@
 import { signalerReseau } from './hors-ligne.js';
 
 export const STATUTS = [
-  { code: 'a-chercher', libelle: 'À chercher', icone: '🔎' },
-  { code: 'trouve', libelle: 'Trouvé', icone: '👍' },
-  { code: 'telecharge', libelle: 'Téléchargé', icone: '📥' },
-  { code: 'introuvable', libelle: 'Introuvable', icone: '🤷' },
+  { code: 'a-chercher', libelle: 'À chercher', icone: 'loupe' },
+  { code: 'trouve', libelle: 'Trouvé', icone: 'coche' },
+  { code: 'telecharge', libelle: 'Téléchargé', icone: 'telecharger' },
+  { code: 'introuvable', libelle: 'Introuvable', icone: 'absent' },
 ];
 
 export const libelleStatut = (code) => STATUTS.find((s) => s.code === code)?.libelle ?? code;
 
 export const AVIS = [
-  { code: 'aime', libelle: 'J’ai aimé', icone: '❤️' },
-  { code: 'bof', libelle: 'Bof', icone: '😐' },
+  { code: 'aime', libelle: 'J’ai aimé', icone: 'coeur' },
+  { code: 'bof', libelle: 'Bof', icone: 'bof' },
 ];
 
-/** « Déjà lu ✓ · ❤️ », « Dans ma liste · à chercher », ou '' si le livre n'est ni lu ni dans la liste. */
+/** « Déjà lu · j’ai aimé », « Dans ma liste · à chercher », ou '' si le livre n'est ni lu ni dans la liste. */
 export function texteEtat(etat) {
   if (etat?.lu) {
     const avis = AVIS.find((a) => a.code === etat.lu.avis);
-    return avis ? `Déjà lu ✓ · ${avis.icone}` : 'Déjà lu ✓';
+    return avis ? `Déjà lu · ${avis.libelle.toLowerCase()}` : 'Déjà lu';
   }
   if (!etat?.liste) return '';
   return `Dans ma liste · ${libelleStatut(etat.liste.statut).toLowerCase()}`;

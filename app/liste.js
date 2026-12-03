@@ -1,8 +1,9 @@
 // Ma liste : l'onglet, l'action « Ajouter à ma liste » de la fiche et la
 // feuille à gros boutons qui change le statut d'un livre.
-import { STATUTS, libelleStatut, texteEtat, api, annoncerEtat } from './etat.js';
+import { STATUTS, texteEtat, api, annoncerEtat } from './etat.js';
 import { carte } from './chercher.js';
 import { jeLaiLu } from './lus.js';
+import { bouton } from './rendu.js';
 
 const panneau = document.querySelector('[data-panneau="liste"]');
 const groupes = panneau.querySelector('[data-liste-groupes]');
@@ -14,16 +15,6 @@ const choix = feuille.querySelector('[data-feuille-choix]');
 
 /** Le livre dont la feuille règle le statut. */
 let livreFeuille = null;
-
-const bouton = (texte, classe, action) => {
-  const b = document.createElement('button');
-  b.type = 'button';
-  b.className = classe;
-  b.textContent = texte;
-  b.dataset.action = ''; // écrit sur le serveur : désactivé hors connexion (hors-ligne.js)
-  b.addEventListener('click', action);
-  return b;
-};
 
 async function changer(livre, requete) {
   try {
@@ -48,9 +39,10 @@ function ouvrirFeuille(livre) {
   const actuel = livre.etat?.liste?.statut;
   choix.replaceChildren(
     ...STATUTS.map(({ code, libelle, icone }) => {
-      const b = bouton(`${icone} ${libelle}`, 'feuille-statut', async () => {
+      const choisir = async () => {
         if (await choisirStatut(livre, code)) feuille.close();
-      });
+      };
+      const b = bouton(libelle, 'feuille-statut', choisir, { icone });
       b.setAttribute('aria-pressed', String(code === actuel));
       return b;
     }),
@@ -71,13 +63,13 @@ window.addEventListener('popstate', () => {
 let livreFiche = null;
 function poserActions(livre) {
   livreFiche = livre;
-  const lu = bouton('📖 Je l’ai lu', 'action-secondaire', () => jeLaiLu(livre));
+  const lu = bouton('Je l’ai lu', 'action-secondaire', () => jeLaiLu(livre), { icone: 'livre' });
   if (livre.etat?.lu) {
     actions.replaceChildren();
     return;
   }
   if (!livre.etat?.liste) {
-    actions.replaceChildren(bouton('＋ Ajouter à ma liste', 'action-principale', () => ajouter(livre)), lu);
+    actions.replaceChildren(bouton('Ajouter à ma liste', 'action-principale', () => ajouter(livre), { icone: 'plus' }), lu);
     return;
   }
   const marque = document.createElement('p');
@@ -94,8 +86,8 @@ function ligne(livre) {
   const boutons = document.createElement('div');
   boutons.className = 'envie-boutons';
   boutons.append(
-    bouton('📖 Je l’ai lu', 'envie-statut', () => jeLaiLu(livre)),
-    bouton(`${libelleStatut(livre.etat.liste.statut)} · changer`, 'envie-statut', () => ouvrirFeuille(livre)),
+    bouton('Je l’ai lu', 'envie-statut', () => jeLaiLu(livre), { icone: 'livre' }),
+    bouton('Changer le statut', 'envie-statut', () => ouvrirFeuille(livre)),
   );
   li.append(boutons);
   return li;

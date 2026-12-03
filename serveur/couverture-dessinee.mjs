@@ -1,5 +1,6 @@
 // Couverture dessinée pour un livre sans image : titre, auteur, série et tome
-// sur une couleur tirée de l'auteur (le même auteur garde la même couleur).
+// sur une couleur tirée de l'auteur (le même auteur garde la même couleur), avec
+// le pli du dos. Un SVG affiché par <img> ne charge pas de police : celle du système.
 import { normaliser } from './catalogue/index.mjs';
 
 const echapper = (s) =>
@@ -9,11 +10,11 @@ const echapper = (s) =>
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
 
-/** Couleur stable pour un auteur : une teinte chaude ou douce, assez sombre pour un texte crème. */
+/** Couleur stable pour un auteur : assez sombre pour un texte blanc. */
 export function couleurAuteur(auteur) {
   let h = 0;
   for (const c of normaliser(auteur) || '?') h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  return `hsl(${h % 360} 38% 34%)`;
+  return `hsl(${h % 360} 42% 30%)`;
 }
 
 // Coupe un texte en lignes d'environ `largeur` caractères.
@@ -40,16 +41,18 @@ export function couvertureDessinee({ titre, auteur, serie, tome }) {
   const fond = couleurAuteur(auteur);
   const lignesTitre = lignes(titre, 16, 5);
   const taille = lignesTitre.some((l) => l.length > 13) ? 30 : 36;
-  const yTitre = 150 - (lignesTitre.length - 1) * (taille * 0.6);
   const titreSvg = lignesTitre
-    .map((l, i) => `<tspan x="150" y="${Math.round(yTitre + i * taille * 1.2)}">${echapper(l)}</tspan>`)
+    .map((l, i) => `<tspan x="38" y="${Math.round(84 + i * taille * 1.16)}">${echapper(l)}</tspan>`)
     .join('');
   const mentionSerie = serie ? `${serie}${tome ? ` · tome ${tome}` : ''}` : '';
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 450" width="300" height="450" role="img" aria-label="${echapper(titre)}">
 <rect width="300" height="450" fill="${fond}"/>
-<rect x="14" y="14" width="272" height="422" fill="none" stroke="#fbf5e9" stroke-opacity=".55" stroke-width="2" rx="6"/>
-<text fill="#fbf5e9" font-family="Fraunces, Georgia, serif" font-weight="600" font-size="${taille}" text-anchor="middle">${titreSvg}</text>
-${mentionSerie ? `<text x="150" y="330" fill="#fbf5e9" fill-opacity=".85" font-family="Nunito, system-ui, sans-serif" font-size="17" text-anchor="middle">${echapper(lignes(mentionSerie, 28, 1)[0])}</text>` : ''}
-<text x="150" y="395" fill="#fbf5e9" font-family="Nunito, system-ui, sans-serif" font-weight="700" font-size="20" text-anchor="middle">${echapper(lignes(auteur, 24, 1)[0] ?? '')}</text>
+<linearGradient id="pli"><stop stop-opacity=".35"/><stop offset=".05" stop-opacity=".05"/><stop offset=".07" stop-color="#fff" stop-opacity=".16"/><stop offset=".1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<rect width="300" height="450" fill="url(#pli)"/>
+<g fill="#fff" font-family="system-ui, sans-serif">
+<text font-weight="700" letter-spacing="-.8" font-size="${taille}">${titreSvg}</text>
+${mentionSerie ? `<text x="38" y="372" fill-opacity=".85" font-size="17">${echapper(lignes(mentionSerie, 27, 1)[0])}</text>` : ''}
+<text x="38" y="408" font-weight="600" font-size="20">${echapper(lignes(auteur, 22, 1)[0] ?? '')}</text>
+</g>
 </svg>`;
 }

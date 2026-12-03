@@ -1,77 +1,117 @@
-/* L'app connectée : en-tête, panneaux des onglets, barre fixe en bas.
-   Les couleurs et polices viennent de theme.css. */
+/* L'app connectée : panneaux des onglets, barre flottante, fiche, feuilles et
+   écran de tri. Couleurs et police : theme.css. */
 
 :root {
-  --hauteur-barre: 76px;
+  --barre: 70px;
+  --marge-barre: calc(14px + env(safe-area-inset-bottom));
 }
 
 body {
-  padding-bottom: calc(var(--hauteur-barre) + env(safe-area-inset-bottom));
+  padding-bottom: calc(var(--barre) + var(--marge-barre) + 24px);
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+:is(button, a, input, textarea):focus-visible {
+  outline: 3px solid var(--encre);
+  outline-offset: 2px;
+}
+
+.icone {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .entete {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 20px;
-  padding-top: calc(12px + env(safe-area-inset-top));
+  position: absolute;
+  z-index: 2;
+  top: calc(16px + env(safe-area-inset-top));
+  right: max(20px, calc(50% - 20rem + 20px));
+  line-height: 0;
 }
 
-.marque {
-  font-family: var(--police-titre);
-  font-size: 20px;
-  font-weight: 600;
-  color: var(--terracotta);
+.entete img {
+  width: 46px;
+  height: 46px;
+  padding: 6px;
+  border-radius: 50%;
+  background: var(--chat-fond);
 }
 
 main {
-  padding: 8px 20px 24px;
   max-width: 40rem;
   margin: 0 auto;
+  padding: calc(16px + env(safe-area-inset-top)) 20px 0;
 }
 
 .panneau h1 {
-  font-size: 30px;
-  margin-bottom: 16px;
+  margin: 0 60px 18px 0;
+  font-size: 34px;
+  line-height: 46px;
 }
 
-.vide {
+.vide,
+.etat {
   color: var(--encre-douce);
 }
 
+.etat {
+  margin: 14px 0;
+}
+
+.etat:empty {
+  margin: 0;
+}
+
+/* Barre d'onglets flottante */
 .onglets {
   position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  z-index: 3;
+  left: 14px;
+  right: 14px;
+  bottom: var(--marge-barre);
+  max-width: 440px;
+  margin: 0 auto;
+  padding: 5px;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  background: var(--papier-fonce);
-  border-top: 2px solid #e3cfa9;
-  padding-bottom: env(safe-area-inset-bottom);
+  border-radius: 26px;
+  background: rgb(255 255 255 / 0.88);
+  backdrop-filter: blur(22px) saturate(1.8);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.05), 0 12px 34px rgb(0 0 0 / 0.16);
 }
 
 .onglets a {
-  min-height: var(--hauteur-barre);
-  min-width: var(--cible);
+  min-height: 60px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  padding: 6px 2px;
+  gap: 3px;
+  border-radius: 21px;
   color: var(--encre-douce);
-  text-decoration: none;
-  font-size: 16px;
-  font-weight: 700;
+  font-size: 14px;
+  font-weight: 600;
   line-height: 1.15;
-  text-align: center;
+  white-space: nowrap;
+  text-decoration: none;
   -webkit-tap-highlight-color: transparent;
 }
 
 .onglets svg {
-  width: 30px;
-  height: 30px;
+  width: 25px;
+  height: 25px;
   fill: none;
   stroke: currentColor;
   stroke-width: 2;
@@ -80,104 +120,144 @@ main {
 }
 
 .onglets a[aria-current='page'] {
-  color: var(--terracotta);
-  background: var(--papier);
+  color: var(--encre);
+  background: rgb(22 23 27 / 0.07);
 }
 
 .onglets a[aria-current='page'] svg {
-  fill: var(--terracotta-clair);
+  fill: currentColor;
 }
 
-.onglets a:focus-visible {
-  outline: 3px solid var(--terracotta);
-  outline-offset: -3px;
+.onglets a[data-onglet='chercher'][aria-current='page'] svg {
+  fill: none;
+  stroke-width: 2.8;
 }
 
-/* Chercher */
-.recherche label {
-  display: block;
-  font-weight: 700;
-  margin-bottom: 8px;
+/* Le pli du livre reste visible sur l'icône pleine. */
+.onglets a[data-onglet='lus'][aria-current='page'] path + path {
+  stroke: #fff;
 }
 
-.recherche-ligne {
-  display: flex;
-  gap: 8px;
-}
-
-.recherche input {
-  flex: 1;
-  min-width: 0;
+/* Boutons */
+.action-principale,
+.action-secondaire,
+.action-discrete,
+.avis-bouton,
+.envie-statut,
+.retour,
+.feuille-retirer,
+.feuille-annuler {
   min-height: var(--cible);
-  padding: 0 14px;
-  font: inherit;
-  color: var(--encre);
-  background: #fffdf8;
-  border: 2px solid #d9c3a0;
-  border-radius: 12px;
-}
-
-.recherche input:focus-visible,
-.recherche button:focus-visible,
-.resultat:focus-visible,
-.retour:focus-visible {
-  outline: 3px solid var(--terracotta);
-  outline-offset: 2px;
-}
-
-.recherche button,
-.retour {
-  min-height: var(--cible);
-  padding: 0 18px;
-  font: inherit;
-  font-weight: 700;
-  color: #fffdf8;
-  background: var(--terracotta);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 0 20px;
   border: 0;
-  border-radius: 12px;
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 18px;
+  font-weight: 600;
 }
 
-.etat {
+.action-principale {
+  color: #fff;
+  background: var(--encre);
+}
+
+.action-discrete {
   color: var(--encre-douce);
-  min-height: 1.5em;
-  margin: 16px 0 8px;
+  background: none;
 }
 
+.avis-bouton[aria-pressed='true'] {
+  color: #fff;
+  background: var(--encre);
+}
+
+.avis-bouton[aria-pressed='true'] .icone-coeur {
+  fill: currentColor;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* Couvertures, et fond flou tiré d'une couverture (rendu.js, teinter) */
+.couverture {
+  display: block;
+  object-fit: cover;
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.2), 0 8px 20px rgb(0 0 0 / 0.16);
+}
+
+.teinte {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  color: #fff;
+  background: #25262b;
+}
+
+/* Le voile sombre garde le texte blanc lisible sur une couverture claire. */
+.teinte::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -60px;
+  background: linear-gradient(rgb(12 12 16 / 0.56), rgb(12 12 16 / 0.68)), var(--couverture) center / cover;
+  filter: blur(34px) saturate(1.5);
+}
+
+.teinte .couverture {
+  box-shadow: 0 14px 36px rgb(0 0 0 / 0.45);
+}
+
+.teinte .action-principale {
+  color: var(--encre);
+  background: #fff;
+}
+
+.teinte .action-secondaire {
+  background: rgb(255 255 255 / 0.18);
+}
+
+.teinte :focus-visible {
+  outline-color: #fff;
+}
+
+/* Carte d'un livre (chercher.js) : Chercher, Ma liste, Déjà lus */
 .resultats {
   list-style: none;
-  margin: 0;
+  margin: 12px 0 0;
   padding: 0;
-  display: grid;
-  gap: 12px;
+}
+
+.resultats > li {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--trait);
+}
+
+.resultats > li:last-child {
+  border-bottom: 0;
 }
 
 .resultat {
   width: 100%;
-  min-height: var(--cible);
   display: flex;
-  gap: 14px;
-  align-items: flex-start;
-  padding: 10px;
-  font: inherit;
-  color: inherit;
+  align-items: center;
+  gap: 16px;
+  padding: 0;
+  border: 0;
+  background: none;
   text-align: left;
-  background: #fffdf8;
-  border: 2px solid #eadbc0;
-  border-radius: 14px;
-}
-
-.couverture {
-  display: block;
-  object-fit: cover;
-  background: var(--papier-fonce);
-  border-radius: 6px;
-  box-shadow: 0 2px 6px rgb(59 42 32 / 0.18);
 }
 
 .resultat .couverture {
   flex: none;
-  width: 72px;
-  height: 108px;
+  width: 68px;
+  height: 102px;
 }
 
 .resultat-texte {
@@ -185,23 +265,259 @@ main {
   flex-direction: column;
   gap: 2px;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .resultat-titre {
-  font-family: var(--police-titre);
-  font-weight: 600;
-  font-size: 21px;
-  line-height: 1.25;
-}
-
-.resultat-auteur {
+  font-size: 20px;
   font-weight: 700;
+  letter-spacing: -0.022em;
+  line-height: 1.2;
 }
 
 .resultat-serie,
 .resultat-annee {
   color: var(--encre-douce);
+  font-size: 16px;
+  line-height: 1.35;
+}
+
+.resultat-etat:not(:empty),
+.fiche-etat {
+  align-self: flex-start;
+  margin: 4px 0 0;
+  padding: 2px 11px;
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+/* Recherche : le libellé reste lu par les lecteurs d'écran */
+.recherche label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.recherche-ligne {
+  position: relative;
+}
+
+.recherche input {
+  width: 100%;
+  min-height: var(--cible);
+  padding: 0 64px 0 18px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--surface);
+  font: inherit;
+  color: var(--encre);
+  appearance: none;
+}
+
+.recherche input::-webkit-search-cancel-button {
+  display: none;
+}
+
+:is(.recherche input, .petit-mot textarea)::placeholder {
+  color: var(--encre-douce);
+  opacity: 1;
+}
+
+.recherche button {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: var(--cible);
+  height: var(--cible);
+  padding: 0;
+  border: 4px solid var(--surface);
+  border-radius: 18px;
+  background: var(--encre);
+  color: #fff;
+  display: grid;
+  place-items: center;
+}
+
+/* À découvrir : une carte à la fois, on fait glisser */
+.suggestions {
+  list-style: none;
+  display: flex;
+  gap: 12px;
+  margin: 0 -20px;
+  padding: 0 20px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.suggestions::-webkit-scrollbar {
+  display: none;
+}
+
+/* La carte suivante dépasse un peu : on voit qu'il y en a d'autres. */
+.suggestion {
+  flex: 0 0 calc(100% - 22px);
+  scroll-snap-align: center;
+  display: flex;
+  flex-direction: column;
+  padding: 20px 20px 22px;
+  border-radius: 28px;
+  text-align: center;
+}
+
+.suggestion-raison {
+  margin-bottom: 14px;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+.suggestion .resultat {
+  flex-direction: column;
+  gap: 20px;
+  text-align: center;
+}
+
+.suggestion .resultat-texte {
+  align-items: center;
+}
+
+.suggestion .couverture {
+  width: clamp(130px, 45vh - 184px, 196px); /* les boutons restent visibles sur un petit écran */
+  height: auto;
+  aspect-ratio: 2 / 3;
+}
+
+.suggestion .resultat-titre {
+  margin-bottom: 4px;
+  font-size: 27px;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+
+.suggestion .resultat-serie {
+  color: rgb(255 255 255 / 0.86);
+}
+
+/* L'année est dans la fiche ; l'état est dit en bas de la carte. */
+.suggestion :is(.resultat-annee, .resultat-etat) {
+  display: none;
+}
+
+/* Deux lignes ici, le résumé entier dans la fiche. */
+.suggestion-resume {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  margin: 12px 0 0;
   font-size: 18px;
+  line-height: 1.45;
+}
+
+.suggestion-boutons,
+.suggestion-etat {
+  margin-top: auto;
+  padding-top: 18px;
+}
+
+.suggestion-boutons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-inline: -8px;
+}
+
+.suggestion-boutons button {
+  flex: 1 1 auto;
+  gap: 6px;
+  padding: 0 8px;
+  font-size: 17px;
+  white-space: nowrap;
+}
+
+.suggestion-etat {
+  font-weight: 600;
+}
+
+.encore {
+  width: 100%;
+  margin-top: 16px;
+}
+
+/* Ma liste */
+.groupe-statut h2 {
+  margin: 26px 0 0;
+  font-size: 23px;
+}
+
+.envie-boutons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.envie-boutons button {
+  flex: 1 1 auto;
+  padding: 0 14px;
+  font-size: 17px;
+  white-space: nowrap;
+}
+
+/* Le titre du groupe, ou les boutons d'avis, disent déjà l'état. */
+:is(.envie, .lecture) .resultat-etat {
+  display: none;
+}
+
+/* Déjà lus : l'avis en un geste, à droite de chaque livre */
+.lecture {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.lecture .avis-bouton {
+  display: flex;
+  width: var(--cible);
+  padding: 0;
+  background: none;
+  color: var(--encre-douce);
+}
+
+.lecture .avis-bouton .icone {
+  width: 28px;
+  height: 28px;
+}
+
+.lecture .avis-bouton[aria-pressed='true'] {
+  color: var(--encre);
+  background: var(--surface);
+}
+
+.lecture .avis-bouton[aria-pressed='true'] .icone-coeur {
+  color: var(--coeur);
+}
+
+.tri-compteur {
+  width: 100%;
+  min-height: 62px;
+  margin-bottom: 12px;
+  padding: 0 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border: 0;
+  border-radius: 20px;
+  color: #fff;
+  background: var(--encre);
+  font-weight: 600;
 }
 
 /* Fiche d'un livre */
@@ -211,388 +527,336 @@ main {
   height: 100%;
   max-height: none;
   margin: 0 auto;
-  padding: 16px 20px calc(32px + env(safe-area-inset-bottom));
-  padding-top: calc(16px + env(safe-area-inset-top));
+  padding: calc(14px + env(safe-area-inset-top)) 20px calc(32px + env(safe-area-inset-bottom));
   border: 0;
-  background: var(--papier);
+  background: var(--fond);
   color: var(--encre);
   overflow-y: auto;
 }
 
 .fiche::backdrop {
-  background: var(--papier);
+  background: var(--fond);
+}
+
+.retour {
+  padding: 0 20px 0 13px;
+  gap: 4px;
 }
 
 .fiche-tete {
   display: flex;
-  gap: 18px;
-  align-items: flex-start;
-  margin: 20px 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+  margin: 8px 0 22px;
+  text-align: center;
 }
 
 .fiche-tete .couverture {
-  flex: none;
-  width: 132px;
-  height: 198px;
+  width: 180px;
+  height: 270px;
 }
 
 .fiche h2 {
-  font-size: 26px;
-  margin-bottom: 6px;
+  margin-bottom: 4px;
+  font-size: 28px;
+  text-wrap: balance;
 }
 
 .fiche-tete p {
-  margin: 0 0 4px;
-}
-
-.fiche-auteur {
-  font-weight: 700;
+  margin: 0;
 }
 
 .fiche-serie,
 .fiche-annee,
 .provenance {
   color: var(--encre-douce);
-}
-
-.fiche-resume p {
-  margin: 0 0 12px;
-}
-
-.provenance {
   font-size: 17px;
-  font-style: italic;
 }
 
-/* État d'un livre pour le compte : « Dans ma liste · trouvé » */
-.resultat-etat:not(:empty),
-.fiche-etat {
-  align-self: flex-start;
-  margin-top: 4px;
-  padding: 2px 10px;
-  font-size: 17px;
-  font-weight: 700;
-  color: var(--terracotta);
-  background: var(--terracotta-clair);
-  border-radius: 999px;
-}
-
-/* Actions de la fiche */
 .fiche-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
-  margin: 0 0 20px;
-}
-
-.fiche-actions .fiche-etat {
-  margin: 0;
-}
-
-.action-principale,
-.action-secondaire,
-.envie-statut,
-.feuille-statut,
-.feuille-retirer,
-.feuille-annuler {
-  min-height: var(--cible);
-  padding: 0 18px;
-  font: inherit;
-  font-weight: 700;
-  border-radius: 12px;
-}
-
-.action-principale {
-  color: #fffdf8;
-  background: var(--terracotta);
-  border: 0;
-}
-
-.action-secondaire,
-.envie-statut,
-.feuille-annuler {
-  color: var(--encre);
-  background: #fffdf8;
-  border: 2px solid #d9c3a0;
-}
-
-.action-principale:focus-visible,
-.action-secondaire:focus-visible,
-.envie-statut:focus-visible,
-.feuille button:focus-visible {
-  outline: 3px solid var(--terracotta);
-  outline-offset: 2px;
-}
-
-/* Ma liste */
-.groupe-statut h2 {
-  font-size: 22px;
-  margin: 24px 0 10px;
-}
-
-.envie {
-  display: grid;
-  gap: 6px;
-}
-
-.envie-statut {
-  justify-self: end;
-}
-
-/* Feuille de statut, posée en bas de l'écran */
-.feuille {
-  width: 100%;
-  max-width: 40rem;
-  margin: auto auto 0;
-  padding: 20px 20px calc(20px + env(safe-area-inset-bottom));
-  border: 0;
-  border-radius: 20px 20px 0 0;
-  background: var(--papier);
-  color: var(--encre);
-}
-
-.feuille::backdrop {
-  background: rgb(59 42 32 / 0.45);
-}
-
-.feuille h2 {
-  font-size: 24px;
-  margin: 0 0 4px;
-}
-
-.feuille-livre {
-  color: var(--encre-douce);
-  margin: 0 0 16px;
-}
-
-.feuille-choix {
-  display: grid;
+  justify-content: center;
   gap: 10px;
-  margin-bottom: 16px;
+  margin: 0 0 22px;
 }
 
-.feuille-statut {
-  min-height: 64px;
-  font-size: 22px;
-  text-align: left;
-  color: var(--encre);
-  background: #fffdf8;
-  border: 2px solid #eadbc0;
-}
-
-.feuille-statut[aria-pressed='true'] {
-  color: #fffdf8;
-  background: var(--terracotta);
-  border-color: var(--terracotta);
-}
-
-.feuille-retirer {
-  width: 100%;
-  margin-bottom: 10px;
-  color: var(--terracotta);
-  background: transparent;
-  border: 2px solid var(--terracotta);
-}
-
-.feuille-annuler {
-  width: 100%;
-}
-
-/* Dans Ma liste, le bouton de statut suffit. */
-.envie .resultat-etat {
-  display: none;
-}
-
-/* Ma liste : « Je l'ai lu » à côté du statut */
-.envie-boutons {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 8px;
-}
-
-/* Déjà lus : l'avis en un geste, sous chaque livre et dans la fiche */
-.lecture {
-  display: grid;
-  gap: 6px;
-}
-
-.avis {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.lecture .avis {
-  justify-content: flex-end;
-}
-
-.avis-bouton,
-.action-discrete {
-  min-height: var(--cible);
-  padding: 0 16px;
-  font: inherit;
-  font-weight: 700;
-  color: var(--encre);
-  background: #fffdf8;
-  border: 2px solid #d9c3a0;
-  border-radius: 12px;
-}
-
-.avis-bouton[aria-pressed='true'] {
-  color: #fffdf8;
-  background: var(--terracotta);
-  border-color: var(--terracotta);
-}
-
-.action-discrete {
-  color: var(--encre-douce);
-  background: transparent;
-  border-color: transparent;
-  text-decoration: underline;
-}
-
-.avis-bouton:focus-visible,
-.action-discrete:focus-visible,
-.petit-mot textarea:focus-visible {
-  outline: 3px solid var(--terracotta);
-  outline-offset: 2px;
-}
-
-/* Dans Déjà lus, les boutons d'avis disent déjà l'avis. */
-.lecture .resultat-etat {
-  display: none;
-}
-
-.fiche-lu {
-  display: grid;
-  gap: 14px;
-  margin: 0 0 20px;
-}
-
+.fiche-actions:empty,
 .fiche-lu:empty {
   display: none;
 }
 
-.fiche-lu .fiche-etat,
+.fiche-actions .fiche-etat {
+  flex-basis: 100%;
+  margin: 0;
+  background: none;
+  text-align: center;
+}
+
+.fiche-lu {
+  display: grid;
+  gap: 16px;
+  margin: 0 0 22px;
+}
+
+.fiche-lu .fiche-etat {
+  justify-self: center;
+  margin: 0;
+}
+
 .fiche-lu .fiche-actions {
   margin: 0;
 }
 
-.fiche-lu .fiche-etat {
-  justify-self: start;
+.fiche .avis {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
 }
 
 .petit-mot {
   display: grid;
-  gap: 8px;
+  gap: 10px;
 }
 
 .petit-mot label {
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .petit-mot textarea {
   width: 100%;
-  padding: 12px;
+  padding: 16px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--surface);
   font: inherit;
   color: var(--encre);
-  background: #fffdf8;
-  border: 2px solid #d9c3a0;
-  border-radius: 12px;
-  resize: vertical;
-}
-
-.petit-mot button {
-  justify-self: start;
+  resize: none;
 }
 
 .petit-mot .etat {
   margin: 0;
 }
 
-/* À découvrir : les suggestions du jour */
-.suggestions {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 20px;
+.fiche-resume {
+  line-height: 1.6;
 }
 
-.suggestion {
-  padding: 14px;
-  background: #fffdf8;
-  border: 2px solid #eadbc0;
-  border-radius: 16px;
+.fiche-resume p {
+  margin: 0 0 12px;
 }
 
-.suggestion-raison {
-  display: inline-block;
-  margin-bottom: 10px;
-  padding: 4px 12px;
-  font-size: 17px;
-  font-weight: 700;
-  color: var(--terracotta);
-  background: var(--terracotta-clair);
-  border-radius: 999px;
-}
-
-.suggestion .resultat {
-  padding: 0;
-  background: none;
-  border: 0;
-}
-
-/* L'état est dit en bas de la suggestion, à la place des boutons. */
-.suggestion .resultat-etat {
-  display: none;
-}
-
-.suggestion-resume {
-  margin: 12px 0 0;
-  font-size: 18px;
-  line-height: 1.45;
-}
-
-.suggestion-boutons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 14px;
-}
-
-.suggestion-boutons button {
-  flex: 1 1 10rem;
-}
-
-.suggestion-etat {
-  margin: 14px 0 0;
-  font-weight: 700;
-  color: var(--sauge);
-}
-
-.encore:not([hidden]) {
-  display: block;
+/* Feuilles posées en bas de l'écran : statut, avis */
+.feuille {
   width: 100%;
-  margin-top: 24px;
+  max-width: 40rem;
+  margin: auto auto 0;
+  padding: 26px 20px calc(20px + env(safe-area-inset-bottom));
+  border: 0;
+  border-radius: 30px 30px 0 0;
+  background: var(--fond);
+  color: var(--encre);
 }
 
-/* Hors connexion (hors-ligne.js) : bandeau sous l'en-tête, actions grisées
-   (tout élément marqué data-action), bulle passagère au-dessus des onglets. */
-.bandeau-hors-ligne {
-  margin: 0 20px 8px;
-  padding: 10px 14px;
-  border-radius: 12px;
-  background: var(--papier-fonce);
+.feuille::backdrop {
+  background: rgb(12 12 16 / 0.5);
+}
+
+.feuille h2 {
+  font-size: 26px;
+}
+
+.feuille-livre {
+  margin: 2px 0 18px;
   color: var(--encre-douce);
+}
+
+.feuille-choix {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.feuille-statut {
+  min-height: 64px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--surface);
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.feuille-statut[aria-pressed='true'] {
+  color: #fff;
+  background: var(--encre);
+}
+
+.feuille-retirer,
+.feuille-annuler {
+  width: 100%;
+  background: none;
+}
+
+.feuille-retirer {
+  color: var(--coeur);
+}
+
+/* Écran de tri (tri.js) : un livre à la fois, en grand, et trois choix */
+.tri {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: calc(16px + env(safe-area-inset-top)) max(20px, calc(50% - 14rem)) calc(12px + env(safe-area-inset-bottom));
+  border: 0;
+  color: #fff;
+  background: #25262b;
+  overflow-y: auto;
+}
+
+.tri.teinte {
+  position: fixed;
+  overflow-y: auto;
+}
+
+.tri.teinte::before {
+  position: fixed;
+}
+
+.tri[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.tri-reste {
+  margin: 0;
+  font-size: 17px;
+  text-align: center;
+  outline: 0;
+}
+
+.tri-livre,
+.tri-fin {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  margin: auto 0;
+  text-align: center;
+}
+
+.tri-livre .couverture {
+  width: min(58vw, 34vh, 232px);
+  height: auto;
+  aspect-ratio: 2 / 3;
+  margin-bottom: 18px;
+}
+
+.tri-livre h2,
+.tri-fin h2 {
+  font-size: 27px;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+.tri-fin img {
+  margin-bottom: 18px;
+  padding: 14px;
+  border-radius: 50%;
+  background: var(--chat-fond);
+}
+
+.tri-auteur,
+.tri-serie,
+.tri-fin p {
+  margin: 0;
+}
+
+.tri-serie {
   font-size: 17px;
 }
 
-.bandeau-hors-ligne[hidden],
-.bulle[hidden] {
-  display: none;
+.tri-choix {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px 6px;
+}
+
+.tri-bouton {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  padding: 0;
+  border: 0;
+  border-radius: 20px;
+  background: none;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.tri-bouton .icone {
+  width: 76px;
+  height: 76px;
+  padding: 22px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.2);
+}
+
+.tri-bouton .icone-coeur {
+  color: var(--coeur);
+  fill: currentColor;
+  background: #fff;
+}
+
+.tri-bouton:active .icone {
+  transform: scale(0.94);
+}
+
+.tri-passer,
+.tri-arreter {
+  min-height: var(--cible);
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.tri-passer {
+  grid-column: 1 / -1;
+  background: rgb(255 255 255 / 0.16);
+}
+
+.tri-arreter {
+  margin-top: -8px;
+}
+
+.tri .etat {
+  margin: 0;
+  color: #fff;
+  text-align: center;
+}
+
+/* Hors connexion (hors-ligne.js) : bandeau en haut, actions grisées (tout
+   élément marqué data-action), bulle passagère au-dessus des onglets. */
+.bandeau-hors-ligne {
+  margin: calc(14px + env(safe-area-inset-top)) 80px 0 20px;
+  padding: 10px 16px;
+  border-radius: 18px;
+  background: var(--surface);
+  color: var(--encre-douce);
+  font-size: 16px;
+  line-height: 1.35;
 }
 
 [data-hors-ligne] [data-action] {
@@ -608,162 +872,16 @@ main {
 
 .bulle {
   position: fixed;
+  z-index: 10;
   left: 16px;
   right: 16px;
-  bottom: calc(var(--hauteur-barre) + env(safe-area-inset-bottom) + 12px);
-  z-index: 10;
+  bottom: calc(var(--barre) + var(--marge-barre) + 12px);
   max-width: 36rem;
   margin: 0 auto;
-  padding: 14px 18px;
-  border-radius: 14px;
+  padding: 14px 20px;
+  border-radius: 20px;
+  color: #fff;
   background: var(--encre);
-  color: #fffdf8;
   font-size: 18px;
-  box-shadow: 0 6px 20px rgba(59, 42, 32, 0.25);
-}
-
-/* Écran de tri (tri.js) : un livre à la fois, en grand, et trois gros choix */
-.tri {
-  width: 100%;
-  max-width: 40rem;
-  height: 100%;
-  max-height: none;
-  margin: 0 auto;
-  padding: calc(16px + env(safe-area-inset-top)) 20px calc(20px + env(safe-area-inset-bottom));
-  border: 0;
-  background: var(--papier);
-  color: var(--encre);
-  overflow-y: auto;
-}
-
-.tri[open] {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.tri::backdrop {
-  background: var(--papier);
-}
-
-.tri-reste {
-  margin: 0;
-  color: var(--encre-douce);
-  font-size: 18px;
-  text-align: center;
-}
-
-.tri-livre,
-.tri-fin {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  text-align: center;
-}
-
-.tri-livre[hidden],
-.tri-choix[hidden],
-.tri-fin[hidden] {
-  display: none;
-}
-
-.tri-livre .couverture {
-  width: min(52vw, 200px);
-  height: auto;
-  aspect-ratio: 2 / 3;
-  margin-bottom: 10px;
-}
-
-.tri-livre h2,
-.tri-fin h2 {
-  font-size: 26px;
-}
-
-.tri-auteur,
-.tri-serie,
-.tri-fin p {
-  margin: 0;
-}
-
-.tri-auteur {
-  font-weight: 700;
-}
-
-.tri-serie {
-  color: var(--encre-douce);
-  font-size: 18px;
-}
-
-.tri-choix {
-  display: grid;
-  gap: 10px;
-  margin-top: auto;
-}
-
-.tri-bouton,
-.tri-passer,
-.tri-arreter,
-.tri-compteur {
-  min-height: var(--cible);
-  padding: 0 18px;
-  font: inherit;
-  font-weight: 700;
-  border-radius: 12px;
-}
-
-.tri-bouton {
-  min-height: 64px;
-  font-size: 22px;
-  text-align: left;
-  color: var(--encre);
-  background: #fffdf8;
-  border: 2px solid #eadbc0;
-}
-
-.tri-bouton:active {
-  color: #fffdf8;
-  background: var(--terracotta);
-  border-color: var(--terracotta);
-}
-
-.tri-passer {
-  color: var(--encre-douce);
-  background: transparent;
-  border: 2px solid #d9c3a0;
-}
-
-.tri-arreter {
-  color: var(--encre-douce);
-  background: transparent;
-  border: 0;
-  text-decoration: underline;
-}
-
-.tri-fin {
-  margin: auto 0;
-}
-
-.tri .etat:empty {
-  display: none;
-}
-
-.tri-compteur {
-  display: block;
-  width: 100%;
-  margin-bottom: 16px;
-  text-align: left;
-  color: var(--encre);
-  background: var(--terracotta-clair);
-  border: 0;
-}
-
-.tri-compteur[hidden] {
-  display: none;
-}
-
-.tri button:focus-visible,
-.tri-compteur:focus-visible {
-  outline: 3px solid var(--terracotta);
-  outline-offset: 2px;
+  box-shadow: 0 8px 26px rgb(0 0 0 / 0.3);
 }

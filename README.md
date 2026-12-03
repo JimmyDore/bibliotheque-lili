@@ -91,7 +91,8 @@ serveur/   Node + Hono + node:sqlite
 app/       front en HTML, CSS et JS, sans build, servi tel quel
   theme.css      couleurs et polices, public
   style.css      l'app connectée
-  polices/       Nunito et Fraunces (licence OFL), hébergées ici
+  rendu.js       icônes, boutons d'action, fond tiré d'une couverture
+  polices/       Figtree (licence OFL), hébergée ici
   manifest.webmanifest, icones/  PWA, publics (Chrome les demande sans cookie)
   sw.js          service worker ; pwa.js l'enregistre
   hors-ligne.js  mode consultation hors connexion (data-action)

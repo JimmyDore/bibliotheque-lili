@@ -15,7 +15,7 @@ import { join, extname } from 'node:path';
 const EXCLUS = new Set(['/sw.js', '/scanne.html', '/lien-invalide.html']);
 const estTest = (chemin) => /[.-]test\.m?js$/i.test(chemin);
 
-/** Chemins (« /app.js », « /polices/nunito.woff2 »…) de l'interface à mettre en cache, triés. */
+/** Chemins (« /app.js », « /polices/figtree.woff2 »…) de l'interface à mettre en cache, triés. */
 export async function fichiersEnCache(dossier, extensions) {
   const chemins = [];
   const parcourir = async (sousDossier) => {

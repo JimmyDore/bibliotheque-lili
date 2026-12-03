@@ -32,37 +32,32 @@ function qrSvg(url) {
     + `<rect width="${total}" height="${total}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
 }
 
-const style = ({ nunito, fraunces }) => `
-@font-face { font-family: 'Nunito'; src: url(${nunito}) format('woff2'); font-weight: 200 1000; font-display: block; }
-@font-face { font-family: 'Fraunces'; src: url(${fraunces}) format('woff2'); font-weight: 100 900; font-display: block; }
-:root { --papier:#fbf5e9; --papier-fonce:#f3e4c8; --encre:#3b2a20; --encre-douce:#6b5444;
-  --terracotta:#b4532a; --sauge:#6f8a5e; }
+const style = ({ figtree }) => `
+@font-face { font-family: 'Figtree'; src: url(${figtree}) format('woff2'); font-weight: 300 900; font-display: block; }
+:root { --papier:#fbf5e9; --encre:#16171b; }
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; background: #fff; }
-body { font-family: 'Nunito', sans-serif; color: var(--encre);
+body { font-family: 'Figtree', sans-serif; color: var(--encre);
   -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .page { position: relative; overflow: hidden; break-after: page; }
 .page:last-child { break-after: auto; }
 .face { position: absolute; width: ${A6.largeur}mm; height: ${A6.hauteur}mm; overflow: hidden;
   background: var(--papier); display: flex; flex-direction: column; align-items: center; text-align: center; }
-.face::before { content: ''; position: absolute; inset: 5mm; border: .5mm solid var(--papier-fonce);
-  border-radius: 4mm; pointer-events: none; }
 .recto { justify-content: center; padding: 10mm 9mm 14mm; }
 .recto .chat { display: block; width: 74mm; height: 74mm; }
 .recto .chat svg { display: block; width: 100%; height: 100%; }
-.titre { font-family: 'Fraunces', serif; font-weight: 600; font-size: 25pt; line-height: 1.08;
+.titre { font-weight: 700; letter-spacing: -.025em; font-size: 27pt; line-height: 1.08;
   margin: 4mm 0 0; color: var(--encre); }
-.titre em { display: block; font-style: normal; color: var(--terracotta); font-size: 30pt; }
+.titre em { display: block; font-style: normal; }
 .verso { justify-content: center; padding: 10mm 9mm 12mm; }
-.marque { font-family: 'Fraunces', serif; font-weight: 600; font-size: 13pt; color: var(--terracotta); }
-.qr-cadre { margin: 4mm 0 0; border-radius: 3mm; background: #fff; line-height: 0; overflow: hidden;
-  box-shadow: 0 0 0 .6mm var(--papier-fonce); }
+.marque { font-weight: 700; letter-spacing: -.015em; font-size: 15pt; }
+.qr-cadre { margin: 4mm 0 0; border-radius: 3mm; background: #fff; line-height: 0; overflow: hidden; }
 .qr { display: block; }
 .consignes { list-style: none; margin: 5mm 0 0; padding: 0; text-align: left; counter-reset: etape;
-  font-weight: 700; font-size: 10.5pt; line-height: 1.3; }
+  font-weight: 600; font-size: 10.5pt; line-height: 1.3; }
 .consignes li { position: relative; padding-left: 7.5mm; margin: 0 0 2mm; counter-increment: etape; }
 .consignes li::before { content: counter(etape); position: absolute; left: 0; top: -.2mm;
-  width: 5.2mm; height: 5.2mm; border-radius: 50%; background: var(--terracotta); color: #fff;
+  width: 5.2mm; height: 5.2mm; border-radius: 50%; background: var(--encre); color: #fff;
   font-weight: 900; font-size: 8.5pt; line-height: 5.2mm; text-align: center; }
 .coupe { position: absolute; background: #000; }
 `;
@@ -101,7 +96,7 @@ const document = (format, css, pages) => `<!doctype html>
 
 /**
  * Les deux documents HTML de la carte.
- * @param {{ url: string, chat: string, polices: { nunito: string, fraunces: string } }} o
+ * @param {{ url: string, chat: string, polices: { figtree: string } }} o
  *   chat : le SVG de l'app ; polices : URL (data:) des woff2 de l'app.
  */
 export function construireCarte({ url, chat, polices }) {

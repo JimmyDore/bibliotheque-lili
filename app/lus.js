@@ -3,6 +3,7 @@
 // lu », suppression) et la feuille d'avis qui suit « Je l'ai lu ».
 import { AVIS, api, annoncerEtat } from './etat.js';
 import { carte } from './chercher.js';
+import { bouton } from './rendu.js';
 
 const panneau = document.querySelector('[data-panneau="lus"]');
 const resultats = panneau.querySelector('[data-lus-resultats]');
@@ -12,16 +13,6 @@ const recherche = panneau.querySelector('[data-lus-recherche]');
 const champ = recherche.querySelector('input');
 const zoneFiche = document.querySelector('[data-fiche-lu]');
 const feuille = document.querySelector('[data-feuille-avis]');
-
-const bouton = (texte, classe, action) => {
-  const b = document.createElement('button');
-  b.type = 'button';
-  b.className = classe;
-  b.textContent = texte;
-  b.dataset.action = ''; // écrit sur le serveur : désactivé hors connexion (hors-ligne.js)
-  b.addEventListener('click', action);
-  return b;
-};
 
 /** Appelle l'API, met l'état à jour partout ; rend vrai si tout s'est bien passé. */
 async function changer(livre, url, init) {
@@ -48,12 +39,13 @@ export async function jeLaiLu(livre) {
   if (await changer(livre, `/api/lus/${livre.id}`, { method: 'PUT' })) ouvrirFeuilleAvis(livre);
 }
 
-/** Les deux gros boutons d'avis, pressés selon l'avis du livre. */
-function boutonsAvis(livre, classe, apres) {
+/** Les deux boutons d'avis, pressés selon l'avis du livre. */
+function boutonsAvis(livre, classe, { apres, nomCache } = {}) {
   return AVIS.map(({ code, libelle, icone }) => {
-    const b = bouton(`${icone} ${libelle}`, classe, async () => {
+    const choisir = async () => {
       if ((await basculerAvis(livre, code)) && apres) apres();
-    });
+    };
+    const b = bouton(libelle, classe, choisir, { icone, nomCache });
     b.setAttribute('aria-pressed', String(livre.etat?.lu?.avis === code));
     return b;
   });
@@ -62,7 +54,7 @@ function boutonsAvis(livre, classe, apres) {
 // Feuille « Tu as aimé ? », juste après « Je l'ai lu ».
 function ouvrirFeuilleAvis(livre) {
   feuille.querySelector('[data-feuille-avis-livre]').textContent = livre.titre;
-  feuille.querySelector('[data-feuille-avis-choix]').replaceChildren(...boutonsAvis(livre, 'feuille-statut', () => feuille.close()));
+  feuille.querySelector('[data-feuille-avis-choix]').replaceChildren(...boutonsAvis(livre, 'feuille-statut', { apres: () => feuille.close() }));
   feuille.showModal();
 }
 feuille.querySelector('[data-feuille-avis-plus-tard]').addEventListener('click', () => feuille.close());
@@ -81,7 +73,7 @@ function poserLecture(livre) {
   }
   const marque = document.createElement('p');
   marque.className = 'fiche-etat';
-  marque.textContent = 'Déjà lu ✓';
+  marque.textContent = 'Déjà lu';
 
   const avis = document.createElement('div');
   avis.className = 'avis';
@@ -115,14 +107,14 @@ function poserLecture(livre) {
     evenement.preventDefault();
     zone.blur();
     if (await noter(livre, { mot: zone.value })) {
-      zoneFiche.querySelector('[data-mot-etat]').textContent = 'Enregistré ✓';
+      zoneFiche.querySelector('[data-mot-etat]').textContent = 'Enregistré';
     }
   });
 
   const autres = document.createElement('div');
   autres.className = 'fiche-actions';
   autres.append(
-    bouton('📥 Pas encore lu', 'action-secondaire', () => changer(livre, `/api/lus/${livre.id}/pas-encore-lu`, { method: 'POST' })),
+    bouton('Pas encore lu', 'action-secondaire', () => changer(livre, `/api/lus/${livre.id}/pas-encore-lu`, { method: 'POST' }), { icone: 'signet' }),
     bouton('Retirer de mes lectures', 'action-discrete', () => {
       if (confirm(`Retirer « ${livre.titre} » de tes lectures ?`)) changer(livre, `/api/lus/${livre.id}`, { method: 'DELETE' });
     }),
@@ -139,7 +131,7 @@ function ligne(livre) {
   avis.className = 'avis';
   avis.setAttribute('role', 'group');
   avis.setAttribute('aria-label', `Mon avis sur ${livre.titre}`);
-  avis.append(...boutonsAvis(livre, 'avis-bouton'));
+  avis.append(...boutonsAvis(livre, 'avis-bouton', { nomCache: true }));
   li.append(avis);
   return li;
 }

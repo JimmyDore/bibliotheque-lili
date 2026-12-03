@@ -1,9 +1,10 @@
 // Écran de tri : les livres importés « à trier », un à la fois et en grand.
 // Il s'ouvre tout seul à l'ouverture de l'app tant qu'il en reste et que Lili
 // ne l'a pas fermé aujourd'hui (le serveur le dit : `ouvrir`), et se rouvre
-// depuis le compteur doux de Déjà lus. ❤️ et 😐 posent l'avis, 📥 remet le
-// livre dans Ma liste « téléchargé », « Passer » le garde pour plus tard.
+// depuis le compteur doux de Déjà lus. « Lu, j'ai aimé »
+// et « Lu, bof » posent l'avis, « Pas encore lu » remet le livre dans Ma liste « téléchargé », « Passer » le garde pour plus tard.
 import { api, annoncerEtat } from './etat.js';
+import { icone, teinter } from './rendu.js';
 
 const ecran = document.querySelector('[data-tri]');
 const $ = (nom) => ecran.querySelector(`[data-tri-${nom}]`);
@@ -19,7 +20,7 @@ const texteReste = (n) => `Encore ${n} livre${n > 1 ? 's' : ''} à trier`;
 
 function afficherCompteur() {
   compteur.hidden = reste === 0;
-  compteur.textContent = `📚 ${texteReste(reste)} →`;
+  compteur.replaceChildren(texteReste(reste), icone('suite'));
 }
 
 function afficher() {
@@ -30,7 +31,11 @@ function afficher() {
   $('fin').hidden = Boolean(livre);
   $('arreter').textContent = livre ? 'J’arrête pour aujourd’hui' : 'Retour à mes livres';
   $('reste').textContent = livre ? texteReste(reste) : '';
-  if (!livre) return;
+  if (!livre) {
+    ecran.classList.remove('teinte');
+    return;
+  }
+  teinter(ecran, livre.couverture);
   const couverture = $('couverture');
   couverture.src = livre.couverture;
   $('titre').textContent = livre.titre;

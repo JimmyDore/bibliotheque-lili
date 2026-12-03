@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex, nofollow">
-  <meta name="theme-color" content="#fbf5e9">
+  <meta name="theme-color" content="#ffffff">
   <title>La bibliothèque de Lili</title>
   <link rel="icon" href="/chat.svg" type="image/svg+xml">
   <link rel="manifest" href="/manifest.webmanifest">
@@ -18,9 +18,22 @@
   <script type="module" src="/installation.js"></script>
 </head>
 <body>
+<!-- Icônes, dessinées par rendu.js et par les boutons de cette page. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-coeur" viewBox="0 0 24 24"><path d="M12 20.5S3.5 15.6 3.5 9.3A4.6 4.6 0 0 1 12 6.8a4.6 4.6 0 0 1 8.5 2.5c0 6.3-8.5 11.2-8.5 11.2z"/></symbol>
+  <symbol id="i-bof" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8.5 15h7M9 9.5v.5M15 9.5v.5"/></symbol>
+  <symbol id="i-signet" viewBox="0 0 24 24"><path d="M7 3.5h10v17l-5-4-5 4z"/></symbol>
+  <symbol id="i-loupe" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5l5 5"/></symbol>
+  <symbol id="i-suite" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="i-retour" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-livre" viewBox="0 0 24 24"><path d="M4 5.5C6.5 4 9.5 4 12 6c2.5-2 5.5-2 8-.5V19c-2.5-1.5-5.5-1.5-8 .5-2.5-2-5.5-2-8-.5zM12 6v13.5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-coche" viewBox="0 0 24 24"><path d="M4.5 12.5l5 5 10-11"/></symbol>
+  <symbol id="i-telecharger" viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M4.5 19.5h15"/></symbol>
+  <symbol id="i-absent" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M6 18L18 6"/></symbol>
+</svg>
 <header class="entete">
-  <img src="/chat.svg" alt="" width="44" height="44">
-  <span class="marque">La bibliothèque de Lili</span>
+  <img src="/chat.svg" alt="La bibliothèque de Lili" width="46" height="46">
 </header>
 
 <main>
@@ -28,7 +41,7 @@
     <h1 id="titre-decouvrir">À découvrir</h1>
     <p class="etat" data-decouvrir-etat aria-live="polite">Je prépare tes suggestions du jour…</p>
     <ul class="suggestions" data-suggestions></ul>
-    <button type="button" class="action-secondaire encore" data-encore data-action hidden>✨ Encore</button>
+    <button type="button" class="action-secondaire encore" data-encore data-action hidden>Encore 3 idées</button>
   </section>
   <section class="panneau" id="chercher" data-panneau="chercher" aria-labelledby="titre-chercher" hidden>
     <h1 id="titre-chercher">Chercher</h1>
@@ -36,7 +49,7 @@
       <label for="champ-recherche">Un titre ou un auteur</label>
       <div class="recherche-ligne">
         <input id="champ-recherche" name="q" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="Bussi, Nymphéas noirs…" required>
-        <button type="submit" data-action>Chercher</button>
+        <button type="submit" data-action aria-label="Chercher"><svg class="icone icone-loupe" aria-hidden="true"><use href="#i-loupe"/></svg></button>
       </div>
     </form>
     <p class="etat" data-etat aria-live="polite"></p>
@@ -55,7 +68,7 @@
       <label for="champ-lus">Chercher dans mes lectures</label>
       <div class="recherche-ligne">
         <input id="champ-lus" name="q" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="Un titre, un auteur…">
-        <button type="submit">Chercher</button>
+        <button type="submit" aria-label="Chercher"><svg class="icone icone-loupe" aria-hidden="true"><use href="#i-loupe"/></svg></button>
       </div>
     </form>
     <p class="vide" data-lus-vide hidden>Tes lectures apparaîtront ici. Touche « Je l’ai lu » sur un livre de ta liste ou sur sa fiche.</p>
@@ -84,7 +97,7 @@
 </nav>
 
 <dialog class="fiche" data-fiche aria-labelledby="fiche-titre">
-  <button type="button" class="retour" data-fermer>← Retour</button>
+  <button type="button" class="retour" data-fermer><svg class="icone icone-retour" aria-hidden="true"><use href="#i-retour"/></svg>Retour</button>
   <div class="fiche-tete">
     <img class="couverture" data-fiche-couverture alt="" width="300" height="450">
     <div>
@@ -123,9 +136,9 @@
     <p class="tri-serie" data-tri-serie></p>
   </div>
   <div class="tri-choix" data-tri-choix>
-    <button type="button" class="tri-bouton" data-tri-avis="aime" data-action>❤️ Lu, j’ai aimé</button>
-    <button type="button" class="tri-bouton" data-tri-avis="bof" data-action>😐 Lu, bof</button>
-    <button type="button" class="tri-bouton" data-tri-pas-lu data-action>📥 Pas encore lu</button>
+    <button type="button" class="tri-bouton" data-tri-avis="aime" data-action><svg class="icone icone-coeur" aria-hidden="true"><use href="#i-coeur"/></svg>Lu, j’ai aimé</button>
+    <button type="button" class="tri-bouton" data-tri-avis="bof" data-action><svg class="icone icone-bof" aria-hidden="true"><use href="#i-bof"/></svg>Lu, bof</button>
+    <button type="button" class="tri-bouton" data-tri-pas-lu data-action><svg class="icone icone-signet" aria-hidden="true"><use href="#i-signet"/></svg>Pas encore lu</button>
     <button type="button" class="tri-passer" data-tri-passer data-action>Passer</button>
   </div>
   <div class="tri-fin" data-tri-fin hidden>

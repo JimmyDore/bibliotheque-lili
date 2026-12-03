@@ -1,34 +1,25 @@
-/* Style « coin lecture » : papier crème, encre brune, accent terracotta.
-   Public (servi sans cookie) : polices, couleurs et pages d'accueil. */
+/* Style de l'app : fond blanc, encre presque noire, une seule police ; la
+   couleur vient des couvertures (.teinte, style.css).
+   Public (servi sans cookie) : police, couleurs et pages d'accueil. */
 
 @font-face {
-  font-family: 'Nunito';
-  src: url(/polices/nunito.woff2) format('woff2');
-  font-weight: 200 1000;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Fraunces';
-  src: url(/polices/fraunces.woff2) format('woff2');
-  font-weight: 100 900;
+  font-family: 'Figtree';
+  src: url(/polices/figtree.woff2) format('woff2');
+  font-weight: 300 900;
   font-style: normal;
   font-display: swap;
 }
 
 :root {
-  --papier: #fbf5e9;
-  --papier-fonce: #f3e4c8;
-  --encre: #3b2a20;
-  --encre-douce: #6b5444;
-  --terracotta: #b4532a;
-  --terracotta-clair: #f4ddd0;
-  --sauge: #6f8a5e;
-  --texte: 20px;
+  --fond: #fff;
+  --surface: #f2f2f4;
+  --trait: #ececef;
+  --encre: #16171b;
+  --encre-douce: #5d5f68;
+  --coeur: #d92f46;
+  --chat-fond: #fbf5e9;
+  --texte: 19px;
   --cible: 56px;
-  --police-texte: 'Nunito', system-ui, sans-serif;
-  --police-titre: 'Fraunces', Georgia, serif;
   color-scheme: light;
 }
 
@@ -42,9 +33,9 @@ html {
 
 body {
   margin: 0;
-  background: var(--papier);
+  background: var(--fond);
   color: var(--encre);
-  font-family: var(--police-texte);
+  font-family: 'Figtree', system-ui, sans-serif;
   font-size: var(--texte);
   line-height: 1.5;
 }
@@ -52,8 +43,8 @@ body {
 h1,
 h2,
 h3 {
-  font-family: var(--police-titre);
-  font-weight: 600;
+  font-weight: 700;
+  letter-spacing: -0.022em;
   line-height: 1.2;
   margin: 0;
 }
@@ -72,11 +63,15 @@ h3 {
 
 .accueil h1 {
   font-size: 32px;
+  text-wrap: balance;
 }
 
 .accueil .chat {
   width: 200px;
   height: 200px;
+  padding: 26px;
+  border-radius: 50%;
+  background: var(--chat-fond);
 }
 
 .accueil p {

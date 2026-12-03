@@ -25,8 +25,8 @@ test('le manifeste est public, au bon type, et complet pour l’installation', a
   assert.equal(m.scope, '/');
   assert.equal(m.display, 'standalone');
   assert.equal(m.lang, 'fr');
-  assert.equal(m.theme_color, '#fbf5e9');
-  assert.equal(m.background_color, '#fbf5e9');
+  assert.equal(m.theme_color, '#ffffff');
+  assert.equal(m.background_color, '#ffffff');
   const icone = (taille, but) => m.icons.find((i) => i.sizes === taille && i.type === 'image/png' && i.purpose === but);
   assert.ok(icone('192x192', 'any'), 'icône 192');
   assert.ok(icone('512x512', 'any'), 'icône 512');
@@ -69,7 +69,7 @@ test('sw.js, connectée : JavaScript jamais servi d’un cache HTTP, avec la lis
   const { version, fichiers } = lireLili(await res.text());
   assert.match(version, /^[0-9a-f]{16}$/);
   for (const chemin of ['/index.html', '/app.js', '/style.css', '/theme.css', '/chat.svg', '/pwa.js', '/installation.js', '/hors-ligne.js',
-    '/manifest.webmanifest', '/icones/icone-192.png', '/polices/nunito.woff2']) {
+    '/manifest.webmanifest', '/icones/icone-192.png', '/polices/figtree.woff2']) {
     assert.ok(fichiers.includes(chemin), `${chemin} en cache`);
   }
   // Jamais en cache : le service worker lui-même et les pages sans session.
@@ -101,7 +101,7 @@ test('sw.js : un fichier ajouté entre dans le cache, les tests non, et la versi
 });
 
 test('sans cookie, l’app reste protégée : sw.js et les scripts de la PWA', async () => {
-  for (const chemin of ['/sw.js', '/pwa.js', '/hors-ligne.js', '/installation.js', '/installation.css']) {
+  for (const chemin of ['/sw.js', '/pwa.js', '/rendu.js', '/hors-ligne.js', '/installation.js', '/installation.css']) {
     const res = await b.requete(chemin, { accept: '*/*' });
     assert.equal(res.status, 401, chemin);
     assert.doesNotMatch(await res.text(), /self\.LILI|serviceWorker|data-action/, chemin);

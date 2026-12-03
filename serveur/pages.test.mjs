@@ -43,10 +43,10 @@ test('la page de l’app redépose le cookie, ce qui prolonge la session', async
   assert.match(res.headers.get('set-cookie') ?? '', /Max-Age=34560000/);
 });
 
-test('les polices et le chat sont servis par le serveur lui-même', async () => {
+test('la police et le chat sont servis par le serveur lui-même', async () => {
   const css = await (await b.requete('/theme.css', { accept: 'text/css' })).text();
   const polices = [...css.matchAll(/url\((\/polices\/[^)]+\.woff2)\)/g)].map((m) => m[1]);
-  assert.ok(polices.length >= 2, 'au moins une police de titre et une de texte');
+  assert.ok(polices.length >= 1, 'au moins une police');
   assert.doesNotMatch(css, /fonts\.googleapis|https?:\/\//);
   for (const p of polices) {
     const res = await b.requete(p, { accept: '*/*' });

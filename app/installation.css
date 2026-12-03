@@ -1,19 +1,17 @@
 /* Invite d'installation et guide illustré (installation.js), aux couleurs de theme.css. */
 .installer {
-  margin: 0 0 20px;
-  padding: 16px;
-  border: 2px solid #d9c3a0;
-  border-radius: 16px;
-  background: #fffdf8;
+  margin: 0 0 16px;
+  padding: 14px;
+  border-radius: 24px;
+  background: var(--surface);
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
 }
 .installer-haut { display: flex; align-items: center; gap: 14px; }
-.installer-haut img { flex: none; width: 64px; height: 64px; }
-.installer h2 { font-size: 21px; margin: 0 0 4px; }
-.installer p { margin: 0; color: var(--encre-douce); }
-.installer.fait { border-color: var(--sauge); }
+.installer-haut img { flex: none; width: 48px; height: 48px; }
+.installer h2 { font-size: 18px; }
+.installer p { margin: 0; color: var(--encre-douce); font-size: 16px; line-height: 1.35; }
 .installer-actions { display: flex; align-items: center; gap: 12px; }
 .installer-actions .action-principale { flex: 1; }
 .installer-plus-tard {
@@ -25,7 +23,6 @@
   font: inherit;
   font-weight: 700;
   color: var(--encre-douce);
-  text-decoration: underline;
   cursor: pointer;
 }
 
@@ -35,11 +32,11 @@
   max-height: calc(100dvh - 24px);
   padding: 24px 20px;
   border: 0;
-  border-radius: 20px;
-  background: var(--papier);
+  border-radius: 28px;
+  background: var(--fond);
   color: var(--encre);
 }
-.guide::backdrop { background: rgba(59, 42, 32, 0.55); }
+.guide::backdrop { background: rgb(12 12 16 / 0.5); }
 .guide h2 { font-size: 26px; margin: 0 0 16px; }
 .guide h2:focus { outline: none; }
 .guide .action-principale { width: 100%; }
@@ -52,23 +49,23 @@
   height: 32px;
   margin-right: 10px;
   border-radius: 50%;
-  background: var(--terracotta);
-  color: #fffdf8;
+  background: var(--encre);
+  color: #fff;
   font-weight: 800;
   vertical-align: 2px;
 }
 .guide-note { color: var(--encre-douce); margin: 0 0 18px; }
 
 /* Petits dessins de Chrome */
-.illu { margin-top: 10px; border: 2px solid #d9c3a0; border-radius: 14px; background: #fff; font-size: 17px; font-weight: 700; }
-.illu-choix { outline: 3px solid var(--terracotta); outline-offset: -3px; border-radius: 10px; background: var(--terracotta-clair); }
+.illu { margin-top: 10px; border: 2px solid var(--trait); border-radius: 14px; background: #fff; font-size: 17px; font-weight: 700; }
+.illu-choix { outline: 3px solid var(--encre); outline-offset: -3px; border-radius: 10px; background: var(--surface); }
 .illu-barre { display: flex; align-items: center; gap: 10px; padding: 10px; }
 .illu-adresse {
   flex: 1;
   min-width: 0;
   padding: 8px 14px;
   border-radius: 999px;
-  background: #f1ece2;
+  background: var(--surface);
   color: var(--encre-douce);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -83,12 +80,12 @@
   border-radius: 50%;
   font-size: 28px;
   line-height: 1;
-  outline: 3px solid var(--terracotta);
-  background: var(--terracotta-clair);
+  outline: 3px solid var(--encre);
+  background: var(--surface);
 }
 .illu-menu { display: flex; flex-direction: column; padding: 6px; margin-left: 15%; }
 .illu-menu span { padding: 10px 12px; }
 .illu-fenetre { padding: 14px; }
 .illu-appli { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
-.illu-boutons { display: flex; justify-content: flex-end; gap: 8px; color: var(--terracotta); }
+.illu-boutons { display: flex; justify-content: flex-end; gap: 8px; color: var(--encre); }
 .illu-boutons span { padding: 10px 14px; }

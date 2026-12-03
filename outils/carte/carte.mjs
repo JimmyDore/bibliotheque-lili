@@ -80,8 +80,7 @@ export function produireCarte({ code, sortie = SORTIE_DEFAUT, urlBase = URL_PROD
     url,
     chat: readFileSync(join(RACINE, 'app', 'chat.svg'), 'utf8'),
     polices: {
-      nunito: dataUri(join(RACINE, 'app', 'polices', 'nunito.woff2'), 'font/woff2'),
-      fraunces: dataUri(join(RACINE, 'app', 'polices', 'fraunces.woff2'), 'font/woff2'),
+      figtree: dataUri(join(RACINE, 'app', 'polices', 'figtree.woff2'), 'font/woff2'),
     },
   });
 
