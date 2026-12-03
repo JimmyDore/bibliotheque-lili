@@ -27,6 +27,7 @@ pbpaste | npm run carte -- --sortie <dossier>
 # Import des lectures depuis les noms de fichiers Kindle (fichier hors du repo) :
 npm run import -- ~/Documents/bibliotheque-lili-donnees/fichiers.txt                  # production
 npm run import -- <fichier> --url http://localhost:8787                              # instance locale
+npm run import -- <fichier> --garder-introuvables                                    # ne demande que les lignes douteuses
 npm run import -- <fichier> --sans-revue                                             # aucune question : douteux et introuvables gardés comme inconnus
 ```
 

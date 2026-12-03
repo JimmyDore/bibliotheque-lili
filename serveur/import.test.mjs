@@ -233,3 +233,10 @@ test('un livre connu seulement en anglais est retenu avec son résumé à tradui
   assert.ok(fiche.resumeOrigine, 'un résumé que Haiku traduira');
   assert.equal(ajouterALaReserve(b.db, [corps.livre.id], 'test', '2026-12-12T09:00:00Z'), 0);
 });
+
+test('la recherche libre garde les petits mots et les initiales : « Pas un doute » de D.K. Hood est retrouvé', async () => {
+  const { appeler } = await bancImport({ enregistrements: ['livre-pas-un-doute'], app: { cleGoogle: 'cle-google-de-test' } });
+  const { corps } = await appeler('POST', '/api/import/chercher', { titre: 'Pas un doute', auteur: 'D.K. Hood' });
+  assert.equal(corps.confiance, 'sure');
+  assert.equal(corps.livre.titre, 'Pas un doute');
+});

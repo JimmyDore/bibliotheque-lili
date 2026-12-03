@@ -3,6 +3,7 @@
 //
 //   npm run import -- <fichier.txt>                          production
 //   npm run import -- <fichier.txt> --url http://localhost:8787
+//   npm run import -- <fichier.txt> --garder-introuvables    ne demande que les lignes douteuses ; les introuvables sont gardées comme inconnus
 //   npm run import -- <fichier.txt> --sans-revue             aucune question : douteux et introuvables gardés comme inconnus
 //
 // Le fichier a une ligne par livre : un nom de fichier (« Titre - Auteur.mobi »),
@@ -172,6 +173,10 @@ function revueTerminal(rl) {
   };
 }
 
+/** La même revue, sans demander pour les livres qu'aucune source ne connaît : gardés comme inconnus. */
+export const garderIntrouvables = (decider) => async (l, resultat) =>
+  resultat.confiance === 'introuvable' ? { inconnu: true } : decider(l, resultat);
+
 /** Le code : CODE_COMPTE, ou demandé sans l'afficher. */
 async function lireCode() {
   if (process.env.CODE_COMPTE) return process.env.CODE_COMPTE;
@@ -198,14 +203,16 @@ async function lireCode() {
 async function principal() {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
-    options: { url: { type: 'string', default: URL_PRODUCTION }, 'sans-revue': { type: 'boolean', default: false } },
+    options: { url: { type: 'string', default: URL_PRODUCTION }, 'sans-revue': { type: 'boolean', default: false }, 'garder-introuvables': { type: 'boolean', default: false } },
   });
-  if (positionals.length !== 1) throw new Error('Usage : npm run import -- <fichier.txt> [--url <adresse>] [--sans-revue]');
+  if (positionals.length !== 1) throw new Error('Usage : npm run import -- <fichier.txt> [--url <adresse>] [--garder-introuvables] [--sans-revue]');
   const lignes = readFileSync(positionals[0], 'utf8').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
   const code = await lireCode();
   const rl = values['sans-revue'] ? null : createInterface({ input: process.stdin, output: process.stdout });
   try {
-    const bilan = await importer({ base: values.url, code, lignes, decider: rl ? revueTerminal(rl) : undefined });
+    const revue = rl && revueTerminal(rl);
+    const decider = revue && values['garder-introuvables'] ? garderIntrouvables(revue) : (revue ?? undefined);
+    const bilan = await importer({ base: values.url, code, lignes, decider });
     console.log(`\nImportés : ${bilan.importes} (dont ${bilan.inconnus} inconnus). Déjà faits : ${bilan.dejaFaits}.`);
     if (bilan.aRetenter.length) console.log(`À retenter (une source n'a pas répondu) : ${bilan.aRetenter.length}. Relancer plus tard.`);
     if (bilan.passes.length) console.log(`Passés : ${bilan.passes.length}. Ils seront reproposés à la prochaine relance.`);

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { banc } from '../serveur/banc.mjs';
 import { rejouer } from '../serveur/enregistrements/rejouer.mjs';
-import { importer } from './importer.mjs';
+import { importer, garderIntrouvables } from './importer.mjs';
 
 const BASE = 'http://localhost';
 
@@ -111,4 +111,17 @@ test('une coupure réseau ou un serveur qui redémarre : la requête est refaite
     throw coupure();
   };
   await assert.rejects(importer({ ...options, fetch: enPanne }), /ECONNRESET.*relance/i);
+});
+
+test('avec --garder-introuvables, seules les lignes douteuses sont demandées', async () => {
+  const { lili, fetch, lus } = await bancCommande();
+  const demandees = [];
+  const decider = garderIntrouvables(async (livre, resultat) => {
+    demandees.push(resultat.confiance);
+    return { livreId: resultat.candidats[0].id };
+  });
+  const bilan = await importer({ base: BASE, code: lili.code, lignes: LIGNES, fetch, decider, journal: () => {} });
+  assert.deepEqual(demandees, ['douteuse']);
+  assert.deepEqual([bilan.importes, bilan.inconnus], [4, 2]);
+  assert.equal((await lus()).length, 4);
 });

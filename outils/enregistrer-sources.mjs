@@ -58,6 +58,8 @@ const SCENARIOS = {
   'livre-l-elu-romain-gary': (c) => c.chercherLivre({ titre: "L'elu", auteur: 'Romain Gary' }),
   // Des accents perdus, comme dans un nom de fichier.
   'livre-la-tombe-de-sa-mere': (c) => c.chercherLivre({ titre: 'La tombe de sa mere', auteur: 'Lisa Regan' }),
+  // Un titre de petits mots et un auteur à initiales : Google les veut tous.
+  'livre-pas-un-doute': (c) => c.chercherLivre({ titre: 'Pas un doute', auteur: 'D.K. Hood' }),
   // Connu seulement en anglais.
   'livre-defending-cain': (c) => c.chercherLivre({ titre: 'Defending Cain', auteur: 'Ty Patterson' }),
   'auteur-mc-beaton': (c) => c.catalogueAuteur('M.C. Beaton'),
