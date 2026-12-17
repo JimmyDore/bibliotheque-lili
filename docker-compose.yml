@@ -1,7 +1,7 @@
 # Stack library.jimmydore.fr : un seul service Node.
-# Pas de ports publiés : le trafic arrive par le Caddy partagé (stack ravetycoon),
+# Pas de ports publiés : le trafic arrive par le Caddy partagé (réseau externe `edge`),
 # qui fait le TLS et relaie vers library-web:8787 sur le réseau Docker
-# `ravetycoon_default`.
+# `edge`.
 #
 # Le service est préfixé `library-` à dessein : le réseau est partagé avec
 # ravetycoon, qui expose déjà les alias `web` et `api`.
@@ -28,8 +28,8 @@ services:
     volumes:
       - /root/library-data:/data
     networks:
-      - ravetycoon_default
+      - edge
 
 networks:
-  ravetycoon_default:
+  edge:
     external: true

@@ -1,6 +1,8 @@
-# Déploiement sur Hetzner (modèle renfo-du-jour, template new-project-hetzner).
-# Le serveur ne clone pas : la CI lui envoie le code par rsync, comme pour
-# renfo-du-jour, sans .git ni .scratch.
+# Déploiement sur Hetzner par le tailnet et une commande forcée
+# (vps-infra/edge/deploy-project, CODE=archive) : le serveur va chercher le SHA
+# lui-même, vérifie qu'il est sur main, puis `git archive` + rsync --delete
+# vers /root/library (.env protégé). La CI n'envoie plus de code, seulement
+# les secrets sur stdin.
 # Les secrets passent par `env:` et par des fichiers envoyés sur stdin SSH,
 # jamais sur une ligne de commande distante (gotchas #9).
 name: Deploy to Hetzner
@@ -18,7 +20,6 @@ permissions:
   contents: read
 
 env:
-  DEPLOY_HOST: 77.42.23.215
   APP_URL: https://library.jimmydore.fr
 
 jobs:
@@ -38,8 +39,6 @@ jobs:
     runs-on: ubuntu-latest
     needs: test
     steps:
-      - uses: actions/checkout@v7
-
       - name: Check secrets
         env:
           SESSION_SECRET: ${{ secrets.SESSION_SECRET }}
@@ -68,90 +67,57 @@ jobs:
             esac
           done
 
-      - name: Configure SSH
+      # Le runner rejoint le tailnet comme nœud éphémère tag:ci, qui n'a accès
+      # qu'au port 22 des serveurs. La clé de deploy@hetzner porte une commande
+      # forcée : le serveur va chercher lui-même ce SHA, vérifie qu'il est sur
+      # main, écrit les secrets reçus sur stdin, build, attend la santé des
+      # conteneurs et installe le cron de sauvegarde (vps-infra/edge/deploy-project).
+      - uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:ci
+          ping: 100.102.104.76
+
+      # Secrets : un bundle texte sur stdin, jamais sur la ligne de commande.
+      # Section app.env -> /root/library/.env, backup.env -> /root/.library-backup.env et cron. Le serveur refuse toute
+      # ligne qui n'est pas NOM=valeur.
+      - name: Deploy on server
         env:
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
-        run: |
-          umask 077
-          mkdir -p ~/.ssh
-          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_ed25519
-          chmod 600 ~/.ssh/id_ed25519
-          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
-          chmod 644 ~/.ssh/known_hosts
-
-      # Repo privé : pas de clone sur le serveur. --delete retire les fichiers
-      # supprimés du repo ; .env (écrit ci-dessous) est protégé. Les données
-      # vivent hors de ce dossier, dans /root/library-data.
-      - name: Send code to server
-        run: |
-          ssh -i ~/.ssh/id_ed25519 "root@$DEPLOY_HOST" 'install -d -m 755 /root/library'
-          rsync -az --delete \
-            --exclude '/.git/' --exclude '/.scratch/' --exclude '/donnees/' --exclude '/node_modules/' --exclude '/.env' \
-            -e "ssh -i $HOME/.ssh/id_ed25519" \
-            ./ "root@$DEPLOY_HOST:/root/library/"
-
-      - name: Write app .env
-        env:
           SESSION_SECRET: ${{ secrets.SESSION_SECRET }}
           GOOGLE_BOOKS_KEY: ${{ secrets.GOOGLE_BOOKS_KEY }}
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           HUB_PING_TOKEN: ${{ secrets.HUB_PING_TOKEN }}
-        run: |
-          umask 077
-          f="$RUNNER_TEMP/library.env"
-          trap 'rm -f "$f"' EXIT
-          q="'"
-          bq="\\'"
-          : > "$f"
-          for name in SESSION_SECRET GOOGLE_BOOKS_KEY CLAUDE_CODE_OAUTH_TOKEN HUB_PING_TOKEN; do
-            value="${!name}"
-            [ -n "$value" ] || continue
-            printf "%s='%s'\n" "$name" "${value//"$q"/"$bq"}" >> "$f"
-          done
-          ssh -i ~/.ssh/id_ed25519 "root@$DEPLOY_HOST" \
-            'umask 077 && cat > /root/library/.env && chmod 600 /root/library/.env' < "$f"
-
-      - name: Deploy on server
-        run: |
-          ssh -i ~/.ssh/id_ed25519 "root@$DEPLOY_HOST" 'bash -s' <<'EOF'
-          set -euo pipefail
-          # Le conteneur tourne en uid 1000 (utilisateur node).
-          install -d -o 1000 -g 1000 -m 700 /root/library-data
-          cd /root/library
-          docker compose up -d --build --remove-orphans
-          docker image prune -f
-          EOF
-
-      - name: Health check (containers)
-        run: |
-          ssh -i ~/.ssh/id_ed25519 "root@$DEPLOY_HOST" 'bash -s' <<'EOF'
-          set -uo pipefail
-          for i in $(seq 1 30); do
-            s=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' library-web 2>/dev/null || echo missing)
-            if [ "$s" = healthy ]; then echo "Container healthy on attempt $i"; exit 0; fi
-            echo "Attempt $i: library-web is $s"
-            sleep 5
-          done
-          docker compose -f /root/library/docker-compose.yml logs --tail 80
-          exit 1
-          EOF
-
-      - name: Configure backups
-        env:
           R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
         run: |
+          set -euo pipefail
+          umask 077
+          key="$RUNNER_TEMP/deploy_key"; kh="$RUNNER_TEMP/known_hosts"; b="$RUNNER_TEMP/bundle"
+          trap 'rm -f "$key" "$b"' EXIT
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$key"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$kh"
+          r2=0
           if [ -n "$R2_ENDPOINT" ] && [ -n "$R2_ACCESS_KEY_ID" ] && [ -n "$R2_SECRET_ACCESS_KEY" ]; then
-            if [ -z "$SLACK_WEBHOOK_URL" ]; then
-              echo "::warning::SLACK_WEBHOOK_URL absent : les échecs de sauvegarde ne seront pas notifiés."
-            fi
-            umask 077
-            f="$RUNNER_TEMP/library-backup.env"
-            trap 'rm -f "$f"' EXIT
-            {
+            r2=1
+            [ -n "$SLACK_WEBHOOK_URL" ] || echo "::warning::SLACK_WEBHOOK_URL absent : les échecs de sauvegarde ne seront pas notifiés."
+          else
+            echo "R2 secrets absent : le serveur désactive les sauvegardes"
+          fi
+          q="'"; bq="\\'"
+          {
+            echo '--- app.env'
+            for name in SESSION_SECRET GOOGLE_BOOKS_KEY CLAUDE_CODE_OAUTH_TOKEN HUB_PING_TOKEN; do
+              value="${!name:-}"
+              [ -n "$value" ] || continue
+              printf "%s='%s'\n" "$name" "${value//"$q"/"$bq"}"
+            done
+            if [ "$r2" = 1 ]; then
+              echo '--- backup.env'
               echo 'RCLONE_CONFIG_R2_TYPE=s3'
               echo 'RCLONE_CONFIG_R2_PROVIDER=Cloudflare'
               echo 'RCLONE_CONFIG_R2_REGION=auto'
@@ -160,17 +126,11 @@ jobs:
               printf 'RCLONE_CONFIG_R2_SECRET_ACCESS_KEY=%s\n' "$R2_SECRET_ACCESS_KEY"
               echo 'RCLONE_CONFIG_R2_NO_CHECK_BUCKET=true'
               printf 'SLACK_WEBHOOK_URL=%s\n' "$SLACK_WEBHOOK_URL"
-            } > "$f"
-            ssh -i ~/.ssh/id_ed25519 "root@$DEPLOY_HOST" \
-              'umask 077 && cat > /root/.library-backup.env && chmod 600 /root/.library-backup.env' < "$f"
-            ssh -i ~/.ssh/id_ed25519 "root@$DEPLOY_HOST" \
-              'test -x /root/library/deploy/backup.sh && install -o root -g root -m 644 /root/library/deploy/cron/library-backup /etc/cron.d/library-backup'
-            echo "Backups enabled: /etc/cron.d/library-backup -> r2:hetzner-backups/library"
-          else
-            ssh -i ~/.ssh/id_ed25519 "root@$DEPLOY_HOST" \
-              'rm -f /etc/cron.d/library-backup /root/.library-backup.env'
-            echo "R2 secrets absent, backups disabled"
-          fi
+            fi
+          } > "$b"
+          ssh -i "$key" -o IdentitiesOnly=yes -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$kh" \
+            deploy@100.102.104.76 "$GITHUB_SHA" < "$b"
 
   # Seconde sonde, l'URL publique : prouve la chaîne DNS -> Caddy -> app.
   health:
