@@ -15,10 +15,13 @@ Chaque push sur `main` lance `.github/workflows/deploy.yml` :
      l'app se passe de Google Books, de Haiku ou du suivi par le Hub, et la CI
      le signale par un avertissement ;
    - refuse une valeur avec un antislash ou un retour à la ligne ;
-   - se connecte en SSH à `root@77.42.23.215` avec la clé `DEPLOY_SSH_KEY` ;
-   - envoie le code par `rsync --delete` dans `/root/library`. Le serveur ne
-     clone pas le repo, et `.git`, `.scratch` et `donnees` ne partent jamais ;
-   - écrit `/root/library/.env` (mode 600) en l'envoyant par stdin SSH ;
+   - rejoint le réseau Tailscale (nœud éphémère `tag:ci`) et envoie le SHA et les
+     secrets à `deploy@100.102.104.76`. La clé `DEPLOY_SSH_KEY` ne permet qu'une
+     commande, `deploy-project library` (`edge/deploy-project` dans vps-infra), qui fait
+     la suite sur le serveur ;
+   - récupère ce SHA (dépôt public, HTTPS), vérifie qu'il est sur `main` et copie
+     le code dans `/root/library`, qui n'est pas un clone ;
+   - écrit `/root/library/.env` (mode 600), reçu par stdin ;
    - crée `/root/library-data` (uid 1000, mode 700) ;
    - `docker compose up -d --build --remove-orphans` puis `docker image prune -f` ;
    - attend que le conteneur soit sain, vu depuis le serveur ;
@@ -76,8 +79,9 @@ L'import des lectures se lance depuis le Mac, contre la production :
 
 | Secret | Rôle |
 |---|---|
-| `DEPLOY_SSH_KEY` | clé privée SSH dédiée (`~/.ssh/deploy_library`, commentaire `github-actions-library`) ; sa clé publique est dans `/root/.ssh/authorized_keys` sur le serveur |
-| `DEPLOY_KNOWN_HOSTS` | sortie de `ssh-keyscan 77.42.23.215` |
+| `DEPLOY_SSH_KEY` | clé SSH de CI, à commande imposée (`deploy-project library`) ; sa clé publique est dans `/home/deploy/.ssh/authorized_keys` sur le serveur |
+| `DEPLOY_KNOWN_HOSTS` | clé d'hôte du serveur à son adresse Tailscale, `100.102.104.76` |
+| `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET` | client OAuth Tailscale `tag:ci`, pour que le runner rejoigne le réseau |
 | `SESSION_SECRET` | clé de signature des cookies. La changer déconnecte tous les téléphones |
 | `GOOGLE_BOOKS_KEY` | clé Google Books (restreinte à Books API), copie de `~/Documents/bibliotheque-lili-donnees/.env` |
 | `CLAUDE_CODE_OAUTH_TOKEN` | jeton de l'abonnement Claude (`claude setup-token`), le même que le hub : Haiku (classement, résumés) passe par `claude -p` dans le conteneur, sur l'abonnement et sans clé d'API |
