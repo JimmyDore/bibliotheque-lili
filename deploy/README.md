@@ -29,8 +29,8 @@ Chaque push sur `main` lance `.github/workflows/deploy.yml` :
    répondent 401 et que `X-Robots-Tag: noindex, nofollow` est bien là.
 
 Le conteneur `library-web` écoute sur le port 8787 sans le publier. Il rejoint
-le réseau Docker externe `ravetycoon_default`, où le Caddy partagé (repo
-RaveTycoon, `deploy/Caddyfile`) le trouve par son nom. L'image (Debian slim)
+le réseau Docker externe `edge`, où le Caddy public (stack edge de vps-infra)
+le trouve par son nom. La route est dans `deploy/site.caddy`. L'image (Debian slim)
 contient Claude Code, installé par le dépôt apt signé d'Anthropic ; reconstruire
 l'image prend sa dernière version. La collecte nocturne de
 la réserve tourne dans le conteneur, à 03:30 heure de Paris (`COLLECTE_HEURE`).
@@ -129,6 +129,6 @@ docker compose start
 - `/root/library-data/bibliotheque.db` : la base SQLite (comptes, catalogue,
   couvertures, lectures). Jamais dans Git.
 - `/root/.library-backup.env`, `/etc/cron.d/library-backup` : écrits par la CI.
-- La route Caddy, dans le repo RaveTycoon.
+- La route Caddy : `deploy/site.caddy` ici, installée par le déploiement dans `/root/edge/conf/sites/`.
 - Le suivi du site, de la sauvegarde et de la collecte nocturne, dans le Hub (`ai-automated-tasks`).
 - La liste des livres de Lili et la clé Google : `~/Documents/bibliotheque-lili-donnees/`, sur le Mac.
