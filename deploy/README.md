@@ -132,6 +132,9 @@ docker compose start
 - `/root/library/.env` : écrit par la CI à chaque déploiement.
 - `/root/library-data/bibliotheque.db` : la base SQLite (comptes, catalogue,
   couvertures, lectures). Jamais dans Git.
+- `/root/library-data/mes-auteurs/<id du compte>/` : livres et couvertures de la page
+  « Mes auteurs », copiés à la main depuis `~/Documents/bibliotheque-lili-donnees/tri-par-auteur/page/`.
+  Hors de la sauvegarde ; les réponses, elles, sont dans la base.
 - `/root/.library-backup.env`, `/etc/cron.d/library-backup` : écrits par la CI.
 - La route Caddy : `deploy/site.caddy` ici, installée par le déploiement dans `/root/edge/conf/sites/`.
 - Le suivi du site, de la sauvegarde et de la collecte nocturne, dans le Hub (`ai-automated-tasks`).

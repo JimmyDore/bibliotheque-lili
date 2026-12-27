@@ -21,6 +21,7 @@ import { routesListe } from './routes-liste.mjs';
 import { routesLus } from './routes-lus.mjs';
 import { routesImport } from './routes-import.mjs';
 import { routesTri } from './routes-tri.mjs';
+import { routesMesAuteurs } from './routes-mes-auteurs.mjs';
 import { creerEnrichisseur } from './enrichissement.mjs';
 import { creerCollecte, FAMILLES } from './collecte.mjs';
 import { creerCollecteNocturne } from './collecte-nocturne.mjs';
@@ -44,6 +45,8 @@ const PUBLICS = new Set(['/theme.css', '/chat.svg', '/manifest.webmanifest']);
 const PREFIXES_PUBLICS = ['/polices/', '/icones/'];
 const PAGE_ACCUEIL = '/scanne.html';
 const PAGE_LIEN_INVALIDE = '/lien-invalide.html';
+// La page à remplir une fois : aucun onglet n'y mène, seulement son lien.
+const MES_AUTEURS = '/mes-auteurs';
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -78,6 +81,7 @@ const EXTENSIONS_SERVIES = new Set(Object.keys(TYPES));
  * @param {string} [options.heureCollecte] heure de Paris (HH:MM) de la collecte nocturne
  * @param {string} [options.urlHub] adresse du Hub de Jimmy, prévenu de chaque collecte nocturne
  * @param {string | null} [options.jetonHub] jeton de ping du Hub (HUB_PING_TOKEN) ; sans lui, aucun ping
+ * @param {string} [options.dossierMesAuteurs] livres préparés pour la page « Mes auteurs », un dossier par compte
  * @param {string[]} [options.famillesCollecte] noms des familles de requêtes de la collecte (toutes par défaut)
  * @param {object} [options.autres] toute autre option (config…)
  *   est transmise telle quelle aux modules de routes dans `deps`
@@ -170,7 +174,7 @@ export function creerApp({
 
   // URL du QR code. La redirection retire le code de la barre d'adresse et de
   // l'historique.
-  app.get('/c/:code', async (c) => {
+  const connecterPuisAller = (destination) => async (c) => {
     const ip = ipDe(c);
     if (echecsConnexion.bloque(ip)) return c.text('Trop d’essais, réessaie dans un quart d’heure.', 429);
     const compte = compteParCode(db, c.req.param('code'));
@@ -179,8 +183,11 @@ export function creerApp({
       return servirFichier(c, dossierApp, PAGE_LIEN_INVALIDE, 404);
     }
     deposerCookie(c, compte);
-    return c.redirect('/', 302);
-  });
+    return c.redirect(destination, 302);
+  };
+  app.get('/c/:code', connecterPuisAller('/'));
+  // Le même lien personnel, qui ouvre « Mes auteurs », sur n'importe quel ordinateur.
+  app.get(`/c/:code${MES_AUTEURS}`, connecterPuisAller(MES_AUTEURS));
 
   app.use('/api/*', async (c, next) => {
     const compte = compteConnecte(c);
@@ -201,6 +208,7 @@ export function creerApp({
   app.route('/api/suggestions', routesSuggestions(deps));
   app.route('/api/import', routesImport(deps));
   app.route('/api/tri', routesTri(deps));
+  app.route('/api/mes-auteurs', routesMesAuteurs(deps));
 
   app.all('/api/*', (c) => c.json({ erreur: 'Introuvable' }, 404));
 
@@ -243,6 +251,7 @@ function resoudreChemin(brut) {
   if (decode.includes('\\') || decode.includes('\0')) return null;
   if (decode.split('/').includes('..')) return null;
   const chemin = posix.normalize(decode);
+  if (chemin === MES_AUTEURS) return `${MES_AUTEURS}.html`;
   return chemin === '/' ? '/index.html' : chemin;
 }
 

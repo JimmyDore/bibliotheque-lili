@@ -195,6 +195,18 @@ CREATE TABLE IF NOT EXISTS tri_pauses (
   compte_id INTEGER PRIMARY KEY REFERENCES comptes(id) ON DELETE CASCADE,
   jour      TEXT    NOT NULL  -- AAAA-MM-JJ, heure de Paris
 );
+
+-- Réponses à la page « Mes auteurs » (serveur/mes-auteurs.mjs), gardées à part
+-- des lectures. sorte : livres | genres | ajouts | auteurs ; contenu : JSON.
+CREATE TABLE IF NOT EXISTS reponses_auteurs (
+  compte_id INTEGER NOT NULL REFERENCES comptes(id) ON DELETE CASCADE,
+  sorte     TEXT    NOT NULL,
+  cle       TEXT    NOT NULL,
+  contenu   TEXT    NOT NULL,
+  cree_le   TEXT    NOT NULL,
+  maj_le    TEXT    NOT NULL,
+  PRIMARY KEY (compte_id, sorte, cle)
+);
 `;
 
 /** @param {string} chemin fichier de la base, ou ':memory:' pour les tests */

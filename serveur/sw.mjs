@@ -11,8 +11,8 @@ import { readdir, readFile, stat } from 'node:fs/promises';
 import { join, extname } from 'node:path';
 
 // Servis, mais jamais en cache : le service worker lui-même, les pages des
-// visiteurs sans session, et les tests (*.test.js) avec leurs aides (*-test.js).
-const EXCLUS = new Set(['/sw.js', '/scanne.html', '/lien-invalide.html']);
+// visiteurs sans session, la page « Mes auteurs », et les tests (*.test.js) avec leurs aides (*-test.js).
+const EXCLUS = new Set(['/sw.js', '/scanne.html', '/lien-invalide.html', '/mes-auteurs.html']);
 const estTest = (chemin) => /[.-]test\.m?js$/i.test(chemin);
 
 /** Chemins (« /app.js », « /polices/figtree.woff2 »…) de l'interface à mettre en cache, triés. */

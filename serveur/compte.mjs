@@ -4,6 +4,7 @@
 //   npm run compte -- regenerer <id>
 //   npm run compte -- liste
 //   npm run compte -- amorce <id> "Auteur" ["Auteur"…]
+//   npm run compte -- reponses <id>
 //
 // En production : ssh hetzner docker exec library-web npm run compte -- …
 // L'URL de connexion (qui contient le code) n'est qu'affichée : elle n'est
@@ -12,12 +13,14 @@ import { pathToFileURL } from 'node:url';
 import { lireConfig, ouvrirDonnees } from './config.mjs';
 import { creerCompte, regenererCode, listerComptes, compteParId } from './comptes.mjs';
 import { reglerAmorce } from './profil.mjs';
+import { reponsesDuCompte } from './mes-auteurs.mjs';
 
 const USAGE = `Usage :
   npm run compte -- creer <Prénom>
   npm run compte -- regenerer <id>
   npm run compte -- liste
-  npm run compte -- amorce <id> "Auteur" ["Auteur"…]   (suggestions d'un compte sans lectures)`;
+  npm run compte -- amorce <id> "Auteur" ["Auteur"…]   (suggestions d'un compte sans lectures)
+  npm run compte -- reponses <id>   (page « Mes auteurs », en JSON)`;
 
 /** @returns {number} code de sortie : 0 OK, 1 échec, 2 mauvais usage */
 export function executer(args, { db, urlBase, sortie = console.log, erreur = console.error, maintenant = () => new Date() }) {
@@ -56,6 +59,13 @@ export function executer(args, { db, urlBase, sortie = console.log, erreur = con
         if (!compteParId(db, id)) throw new Error(`Aucun compte ${id}.`);
         reglerAmorce(db, id, reste.slice(1));
         sortie(`Compte ${id} : amorce réglée (${reste.slice(1).join(', ')}). Elle sert tant que le compte n'a aucune lecture.`);
+        return 0;
+      }
+      case 'reponses': {
+        if (reste.length !== 1 || !/^\d+$/.test(reste[0])) return mauvaisUsage();
+        const id = Number(reste[0]);
+        if (!compteParId(db, id)) throw new Error(`Aucun compte ${id}.`);
+        sortie(JSON.stringify(reponsesDuCompte(db, id), null, 2));
         return 0;
       }
       default:

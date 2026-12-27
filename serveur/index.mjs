@@ -1,5 +1,6 @@
 // Point d'entrée : lit la configuration (serveur/config.mjs), ouvre la base,
 // construit l'app avec les vraies dépendances et écoute.
+import { join } from 'node:path';
 import { serve } from '@hono/node-server';
 import { lireConfig, ouvrirDonnees, claudeDepuis } from './config.mjs';
 import { creerApp } from './app.mjs';
@@ -16,6 +17,7 @@ const app = creerApp({
   heureCollecte: config.heureCollecte,
   urlHub: config.urlHub,
   jetonHub: config.jetonHub,
+  dossierMesAuteurs: join(config.dossierDonnees, 'mes-auteurs'),
 });
 
 // Tâches planifiées : un passage par minute, aligné sur le début de la

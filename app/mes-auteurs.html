@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Mes auteurs · La bibliothèque de Lili</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="/chat.svg" type="image/svg+xml">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="/theme.css">
+<style>
+:root{--h:355;--bg:#fff;--ink:#16171b;--doux:#5d5f68;--carte:#f4f4f6;--trait:#d9d9df;--bande:hsl(var(--h) 52% 27%);--clair:hsl(var(--h) 80% 90%);--aime:#c9243c;--bof:#5b5d69;--lu:#1c6b8c;--liste:#94580a}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid #1a62d6;outline-offset:2px}
+.large{max-width:1240px;margin:auto;padding-inline:max(16px,2.5vw)}
+header{background:var(--bande);color:#fff}
+.haut{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;padding-block:14px 8px;font-weight:600}
+#sauve{font-weight:500;color:var(--clair)}
+nav{display:flex;gap:8px;overflow-x:auto;padding-block:6px 14px;scrollbar-width:thin;scrollbar-color:#ffffff66 transparent}
+nav a{flex:none;display:flex;gap:7px;align-items:center;min-height:44px;padding:0 15px;border-radius:22px;background:#ffffff1f;color:#fff;text-decoration:none;font-weight:500}
+nav a small{font-size:13px;opacity:.85}
+nav a[aria-current]{background:#fff;color:hsl(var(--h) 60% 22%);font-weight:700}
+.titre{padding-block:clamp(14px,3vw,34px) clamp(20px,3vw,36px)}
+h1{margin:0;font-size:clamp(34px,6vw,52px);line-height:1.05;font-weight:800;letter-spacing:-.025em;text-wrap:balance}
+.titre p{margin:10px 0 0;max-width:62ch;color:var(--clair);font-size:17px}
+#alerte{background:#ffd9a8;color:#3b2000;padding-block:12px;font-weight:600}
+main{padding-block:24px 40px}
+.grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:16px}
+article{display:grid;grid-template-columns:104px 1fr;gap:14px;padding:12px;border-radius:14px;background:var(--carte);align-content:start}
+.couv{width:104px;aspect-ratio:2/3;border-radius:5px;background-size:600% auto;box-shadow:0 2px 8px #0003}
+.dessin{display:flex;flex-direction:column;justify-content:space-between;padding:11px 9px;background:hsl(var(--h) 38% 34%);color:#fff;font-size:14px;line-height:1.2;font-weight:700;overflow:hidden;overflow-wrap:anywhere}
+.dessin span{font-size:13px;font-weight:500}
+h2{margin:0;font-size:18px;line-height:1.25;font-weight:700;letter-spacing:-.01em}
+.info{margin:3px 0 0;color:var(--doux);font-size:14px}
+.kindle{display:inline-block;margin-top:6px;padding:2px 9px;border-radius:9px;background:#e2e3e8;font-size:13px;font-weight:600}
+.choix{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
+.choix button{min-height:44px;display:flex;align-items:center;gap:6px;padding:4px 9px;border:1px solid var(--trait);border-radius:10px;background:var(--bg);font-size:14px;font-weight:600;line-height:1.15;text-align:start}
+.choix svg{flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.choix button[aria-pressed=true]{color:#fff;border-color:transparent;background:var(--c)}
+.choix button[aria-pressed=true] svg.plein{fill:currentColor}
+details{grid-column:1/-1;font-size:15px}
+summary{min-height:32px;padding-block:4px;color:var(--doux);font-weight:600;cursor:pointer}
+details p{margin:4px 0 6px}
+form{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+form label{flex:1 1 230px;font-weight:600}
+input,select{display:block;width:100%;min-height:48px;margin-top:5px;padding:0 12px;border:1px solid var(--trait);border-radius:10px;background:var(--bg);font-size:16px;font-weight:400}
+.fort{min-height:48px;padding:0 20px;border:0;border-radius:10px;background:var(--bande);color:#fff;font-weight:700;text-decoration:none;display:inline-flex;align-items:center}
+section{margin-top:36px}
+section>h2,.bloc>h2{font-size:24px;margin-bottom:6px}
+section>p,.bloc>p{margin:0 0 14px;color:var(--doux);max-width:65ch}
+.ajouts{list-style:none;margin:14px 0 0;padding:0}
+.ajouts li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px;padding-block:6px;border-top:1px solid var(--trait)}
+.ajouts button{min-height:44px;padding:0 12px;border:0;background:none;text-decoration:underline;color:var(--doux)}
+.suite{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;margin-top:40px}
+.genre{display:grid;grid-template-columns:1fr;gap:0;padding:16px}
+.genre .choix{margin-top:12px}
+.chiffres{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:28px}
+.chiffres div{padding:14px 16px;border-radius:14px;background:var(--c);color:#fff;font-weight:600}
+.chiffres b{display:block;font-size:40px;line-height:1.05;font-weight:800;font-variant-numeric:tabular-nums}
+.listes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:8px 32px}
+.listes section{margin-top:12px}.listes ul{margin:0;padding:0;list-style:none}.listes li{padding-block:7px;border-top:1px solid var(--trait)}.listes li span{color:var(--doux)}
+</style>
+</head>
+<body>
+<header>
+  <div class="large">
+    <div class="haut"><span>La bibliothèque de Lili</span><span id="sauve" role="status">Chargement…</span></div>
+    <nav id="nav" aria-label="Auteurs"></nav>
+    <div class="titre"><h1 id="nom">Mes auteurs</h1><p id="sous">Chargement des livres…</p></div>
+  </div>
+</header>
+<div id="alerte" role="alert" hidden><div class="large" id="alerte-texte"></div></div>
+<main class="large" id="vue"></main>
+<script type="module">
+{
+const $ = (s, r = document) => r.querySelector(s);
+const ech = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt() + ';');
+const ic = (d, p) => `<svg viewBox="0 0 24 24" aria-hidden="true"${p ? ' class="plein"' : ''}>${d}</svg>`;
+const CHOIX = {
+  aime: ['Lu, aimé', '--aime', ic('<path d="M12 20s-7.5-4.7-7.5-10.2A4.2 4.2 0 0 1 12 7.2a4.2 4.2 0 0 1 7.5 2.6C19.500 15.300 12 20 12 20z"/>', 1)],
+  bof: ['Lu, pas aimé', '--bof', ic('<circle cx="12" cy="12" r="9"/><path d="M8.500 15.500h7M9 9.500v.01M15 9.500v.01"/>')],
+  lu: ['Lu, sans avis', '--lu', ic('<path d="M5 12.500l4.500 4.500L19 7.500"/>')],
+  liste: ['Dans ma liste', '--liste', ic('<path d="M7 4h10v16l-5-4-5 4z"/>', 1)],
+};
+const GOUT = { oui: ['J’aime', '--aime', CHOIX.aime[2]], non: ['Pas pour moi', '--bof', ic('<path d="M6 6l12 12M18 6L6 18"/>')] };
+const GENRES = [['saga-familiale', 'Saga familiale', 'Plusieurs générations, des secrets de famille'], ['feel-good', 'Feel-good', 'Des histoires qui font du bien'], ['romance', 'Romance', 'L’histoire d’amour au centre'], ['polar', 'Polar', 'Une enquête, un coupable à trouver'], ['thriller', 'Thriller', 'Du suspense, de la tension'], ['historique', 'Roman historique', 'Une autre époque']];
+const HUES = { dawson: 350, bishop: 265, kah: 28, levy: 5, riley: 165, sentenac: 32, manel: 340, musso: 215, bellato: 95, boissard: 330, ledig: 135, pancol: 288, grimaldi: 195, thomer: 235, bussi: 18, sabard: 255, djian: 45 };
+
+let auteurs = [], pret = false, vue = '';
+// Une table par collection : id → contenu. Les écritures en attente priment sur ce que la base renvoie.
+const etat = { livres: new Map(), genres: new Map(), ajouts: new Map(), auteurs: new Map() };
+const attente = new Map(); // chemin → { data, encours }
+const livreDe = new Map();
+
+const dire = (t) => ($('#sauve').textContent = t);
+const alerter = (t) => { $('#alerte').hidden = !t; $('#alerte-texte').textContent = t ?? ''; };
+
+async function envoyer(chemin, data) {
+  const res = await fetch('/api/mes-auteurs/reponses/' + chemin, data
+    ? { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) }
+    : { method: 'DELETE' });
+  if (!res.ok) throw Object.assign(new Error('HTTP ' + res.status), { definitif: res.status < 500 });
+}
+
+/* Enregistrement : une écriture à la fois par document, la dernière valeur gagne. */
+async function ecrire(col, id, data) {
+  data ? etat[col].set(id, data) : etat[col].delete(id);
+  rafraichir();
+  const chemin = col + '/' + id;
+  const a = attente.get(chemin);
+  if (a) { a.data = data; a.neuf = true; if (a.encours) return; }
+  const e = a ?? { data }; attente.set(chemin, e); e.encours = true;
+  dire('Enregistrement…');
+  let essais = 0;
+  for (;;) {
+    e.neuf = false;
+    try {
+      await envoyer(chemin, e.data);
+      essais = 0;
+      if (!e.neuf) { attente.delete(chemin); break; }
+    } catch (err) {
+      if (e.neuf) continue;
+      if (++essais > 3 || err.definitif) {
+        e.encours = false; dire('Pas enregistré');
+        alerter('Le dernier choix n’a pas été enregistré. Vérifie la connexion, puis touche à nouveau le bouton.');
+        return;
+      }
+      await new Promise((r) => setTimeout(r, 900 * essais + Math.random() * 500));
+    }
+  }
+  if (!attente.size) { dire('Tout est enregistré'); alerter(null); }
+}
+
+function boutons(jeu, col, id, actif) {
+  return `<div class="choix" data-col="${col}" data-id="${ech(id)}">${Object.entries(jeu).map(([k, [t, c, i]]) => `<button type="button" data-k="${k}" style="--c:var(${c})" aria-pressed="${actif === k}"${pret ? '' : ' disabled'}>${i}${t}</button>`).join('')}</div>`;
+}
+function couverture(a, b) {
+  if (b.c == null) return `<div class="couv dessin">${ech(b.t)}<span>${ech(a.nom)}</span></div>`;
+  const y = a.n > 1 ? (Math.floor(b.c / 6) / (a.n - 1)) * 100 : 0;
+  return `<div class="couv" role="img" aria-label="Couverture" style="background-image:url(/api/mes-auteurs/couvertures/${a.id});background-position:${(b.c % 6) * 20}% ${y}%"></div>`;
+}
+const carte = (a, b) => `<article>${couverture(a, b)}<div><h2>${ech(b.t)}</h2><p class="info">${[b.s && ech(b.s) + (b.n ? ', tome ' + ech(b.n) : ''), b.y > new Date().getFullYear() ? 'à paraître en ' + ech(b.y) : ech(b.y)].filter(Boolean).join(' · ')}</p>${b.k ? '<span class="kindle">Déjà sur ta liseuse</span>' : ''}${boutons(CHOIX, 'livres', b.id, etat.livres.get(b.id)?.choix)}</div>${b.r ? `<details><summary>De quoi ça parle ?</summary><p>${ech(b.r)}</p></details>` : ''}</article>`;
+
+const compte = (a) => a.livres.filter((b) => etat.livres.has(b.id)).length;
+const suivant = (i) => (i + 1 < auteurs.length ? [auteurs[i + 1].id, auteurs[i + 1].nom] : ['genres', 'Genres et autres auteurs']);
+const lien = ([h, t], avant) => `<a class="fort" href="#${h}">${avant ? 'Précédent : ' : 'Suivant : '}${ech(t)}</a>`;
+
+function dessinerNav() {
+  const x = $('#nav').scrollLeft;
+  $('#nav').innerHTML = [...auteurs.map((a) => [a.id, a.nom, compte(a) || '']), ['genres', 'Genres et autres auteurs', ''], ['bilan', 'Bilan', '']]
+    .map(([h, t, n]) => `<a href="#${h}"${vue === h ? ' aria-current="page"' : ''}>${ech(t)}${n ? ` <small>${n}</small>` : ''}</a>`).join('');
+  $('#nav').scrollLeft = x;
+}
+function dessiner() {
+  const i = auteurs.findIndex((a) => a.id === vue), a = auteurs[i];
+  document.documentElement.style.setProperty('--h', a ? HUES[a.id] ?? a.h : vue === 'genres' ? 345 : 220);
+  if (a) {
+    $('#nom').textContent = a.nom;
+    $('#vue').innerHTML = `<div class="grille">${a.livres.map((b) => carte(a, b)).join('')}</div>
+      <section><h2>Il manque un livre ?</h2><p>Note son titre, même approximatif.</p>
+      <form id="f-livre"><label>Titre du livre<input id="titre-livre" name="titre" autocomplete="off" required maxlength="200"></label>
+      <label>Ton avis<select id="choix-livre" name="choix">${Object.entries(CHOIX).map(([k, [t]]) => `<option value="${k}">${t}</option>`).join('')}</select></label><button class="fort">Ajouter</button></form><ul class="ajouts" id="l-livres"></ul></section>
+      <div class="suite">${i ? lien([auteurs[i - 1].id, auteurs[i - 1].nom], 1) : '<span></span>'}${lien(suivant(i))}</div>`;
+  } else if (vue === 'genres') {
+    $('#nom').textContent = 'Genres et autres auteurs';
+    $('#sous').textContent = 'Pour te proposer des livres au-delà de tes auteurs habituels.';
+    $('#vue').innerHTML = `<div class="grille">${GENRES.map(([id, t, d]) => `<article class="genre"><h2>${t}</h2><p class="info">${d}</p>${boutons(GOUT, 'genres', id, etat.genres.get(id)?.choix)}</article>`).join('')}</div>
+      <section><h2>D’autres auteurs que tu aimes</h2><p>Un nom à la fois. Leurs nouveautés seront suivies aussi.</p>
+      <form id="f-auteur"><label>Nom de l’auteur<input id="nom-auteur" name="nom" autocomplete="off" required maxlength="120"></label><button class="fort">Ajouter</button></form><ul class="ajouts" id="l-auteurs"></ul></section>
+      <div class="suite">${lien([auteurs.at(-1).id, auteurs.at(-1).nom], 1)}${lien(['bilan', 'Bilan'])}</div>`;
+  } else {
+    $('#nom').textContent = 'Bilan';
+    $('#sous').textContent = 'Tout est déjà enregistré, il n’y a rien à envoyer. Pour changer un choix, retourne sur la page de l’auteur. Quand tu as terminé, préviens Jimmy.';
+    $('#vue').innerHTML = '<div id="bilan"></div>';
+  }
+  dessinerNav(); rafraichir();
+  document.querySelector('nav [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+}
+/* Met à jour l'affichage sans reconstruire les cartes ni les champs. */
+function rafraichir() {
+  if (!auteurs.length) return;
+  for (const g of document.querySelectorAll('.choix')) {
+    const k = etat[g.dataset.col].get(g.dataset.id)?.choix;
+    for (const b of g.children) { b.disabled = !pret; b.setAttribute('aria-pressed', b.dataset.k === k); }
+  }
+  for (const b of document.querySelectorAll('form .fort')) b.disabled = !pret;
+  const a = auteurs.find((x) => x.id === vue);
+  if (a) $('#sous').textContent = `${a.livres.length} livre${a.livres.length > 1 ? 's' : ''}, ${compte(a)} noté${compte(a) > 1 ? 's' : ''}. Touche seulement ceux que tu as lus ou que tu veux lire, et laisse les autres.`;
+  const li = (col, id, t) => `<li><span>${t}</span><button type="button" data-oter="${col}" data-id="${ech(id)}">Retirer</button></li>`;
+  if ($('#l-livres')) $('#l-livres').innerHTML = [...etat.ajouts].filter(([, d]) => d.auteur === vue).map(([id, d]) => li('ajouts', id, `<b>${ech(d.titre)}</b> · ${ech(CHOIX[d.choix]?.[0])}`)).join('');
+  if ($('#l-auteurs')) $('#l-auteurs').innerHTML = [...etat.auteurs].map(([id, d]) => li('auteurs', id, `<b>${ech(d.nom)}</b>`)).join('');
+  if ($('#bilan')) {
+    const tous = [...[...etat.livres].map(([id, d]) => ({ choix: d.choix, titre: livreDe.get(id)?.t, auteur: livreDe.get(id)?.auteur })), ...[...etat.ajouts.values()].map((d) => ({ ...d, auteur: auteurs.find((a) => a.id === d.auteur)?.nom }))];
+    const par = (k) => tous.filter((d) => d.choix === k).sort((x, y) => String(x.auteur).localeCompare(y.auteur) || String(x.titre).localeCompare(y.titre));
+    const gen = GENRES.filter(([id]) => etat.genres.has(id));
+    $('#bilan').innerHTML = `<div class="chiffres">${Object.entries(CHOIX).map(([k, [t, c]]) => `<div style="--c:var(${c})"><b>${par(k).length}</b>${t}</div>`).join('')}</div>
+      <div class="listes">${Object.entries(CHOIX).map(([k, [t]]) => `<section><h2>${t}</h2>${par(k).length ? `<ul>${par(k).map((d) => `<li>${ech(d.titre)} <span>· ${ech(d.auteur)}</span></li>`).join('')}</ul>` : '<p>Rien pour l’instant.</p>'}</section>`).join('')}
+      <section><h2>Genres</h2>${gen.length ? `<ul>${gen.map(([id, t]) => `<li>${t} <span>· ${GOUT[etat.genres.get(id).choix]?.[0]}</span></li>`).join('')}</ul>` : '<p>Rien pour l’instant.</p>'}</section>
+      <section><h2>Autres auteurs</h2>${etat.auteurs.size ? `<ul>${[...etat.auteurs.values()].map((d) => `<li>${ech(d.nom)}</li>`).join('')}</ul>` : '<p>Rien pour l’instant.</p>'}</section></div>`;
+  }
+  dessinerNav();
+}
+
+const nouvelId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+document.addEventListener('click', (ev) => {
+  const b = ev.target.closest('.choix button');
+  if (b && pret) {
+    const { col, id } = b.parentElement.dataset, k = b.dataset.k;
+    if (etat[col].get(id)?.choix === k && !attente.has(col + '/' + id)) return void ecrire(col, id, null);
+    ecrire(col, id, { choix: k });
+  }
+  const o = ev.target.closest('[data-oter]');
+  if (o && pret) ecrire(o.dataset.oter, o.dataset.id, null);
+});
+document.addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  if (!pret) return;
+  const f = ev.target, d = Object.fromEntries(new FormData(f)), a = auteurs.find((x) => x.id === vue);
+  if (f.id === 'f-livre' && d.titre.trim()) ecrire('ajouts', nouvelId(), { titre: d.titre.trim(), choix: d.choix, auteur: a.id });
+  else if (f.id === 'f-auteur' && d.nom.trim()) ecrire('auteurs', nouvelId(), { nom: d.nom.trim() });
+  else return;
+  f.reset(); f.elements[0].focus();
+});
+function router() {
+  const h = location.hash.slice(1);
+  vue = h === 'genres' || h === 'bilan' || auteurs.some((a) => a.id === h) ? h : auteurs[0].id;
+  dessiner(); scrollTo(0, 0);
+}
+
+/* Les livres et les réponses déjà données. Une copie gardée hors connexion par
+   le service worker peut être en retard : elle ne sert pas. */
+async function charger() {
+  const res = await fetch('/api/mes-auteurs', { headers: { accept: 'application/json' } });
+  if (!res.ok || res.headers.has('x-lili-hors-ligne')) throw Object.assign(new Error('HTTP ' + res.status), { statut: res.status });
+  return res.json();
+}
+function poser(reponses) {
+  for (const col of Object.keys(etat)) etat[col] = new Map(Object.entries(reponses[col]));
+}
+/* De retour sur la page (autre onglet, autre appareil) : relit les réponses. */
+document.addEventListener('visibilitychange', async () => {
+  if (document.hidden || !pret || attente.size) return;
+  try {
+    const { reponses } = await charger();
+    if (!attente.size) { poser(reponses); rafraichir(); }
+  } catch { /* on garde ce qui est affiché */ }
+});
+addEventListener('beforeunload', (ev) => { if (attente.size) ev.preventDefault(); });
+try {
+  const recu = await charger();
+  auteurs = recu.auteurs;
+  for (const a of auteurs) for (const b of a.livres) livreDe.set(b.id, { t: b.t, auteur: a.nom });
+  poser(recu.reponses);
+  pret = true;
+  dire('Tout est enregistré');
+  addEventListener('hashchange', router);
+  router();
+} catch (e) {
+  dire('');
+  $('#sous').textContent = e.statut === 404 ? 'Il n’y a rien à remplir ici.' : 'La page n’a pas pu se charger. Vérifie la connexion, puis ouvre à nouveau le lien.';
+}
+}
+</script>
+</body>
+</html>

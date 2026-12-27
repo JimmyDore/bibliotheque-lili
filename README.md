@@ -16,6 +16,7 @@ npm run compte -- creer <Prénom>           # affiche l'URL /c/<code>, une seule
 npm run compte -- liste
 npm run compte -- regenerer <id>           # nouveau code, l'ancien et ses cookies sont coupés
 npm run compte -- amorce <id> "Donna Leon" "M.C. Beaton"   # auteurs de départ d'un compte sans lectures
+npm run compte -- reponses <id>            # réponses à la page « Mes auteurs », en JSON
 npm run collecte                           # une tranche de collecte de la réserve (--max <n>, --forcer)
 npm run collecte -- --nuit                 # le passage de la nuit tout de suite (300 requêtes au plus), signalé au Hub
 SESSION_SECRET=dev COOKIE_SECURE=false npm start   # http://localhost:8787
@@ -84,6 +85,7 @@ serveur/   Node + Hono + node:sqlite
   noms-de-fichiers.mjs  décodage des noms de fichiers Kindle (titre, auteur, série, tome)
   import.mjs     import d'une ligne : recherche, confiance, livre inconnu, lecture « à trier »
   routes-import.mjs  /api/import (appelées par la commande d'import)
+  mes-auteurs.mjs, routes-mes-auteurs.mjs  /api/mes-auteurs : la page à remplir une fois
   enregistrements/  vraies réponses des sources, rejouées par les tests
   sw.mjs         sw.js servi précédé de sa version et de la liste de l'interface
   banc.mjs       banc de test partagé (serveur en mémoire)
@@ -192,6 +194,12 @@ Séries : `livres.serie` et `livres.tome` viennent des sources d'abord (série B
 Le **tome suivant** (serveur/series.mjs, `tomesSuivants(db, compteId)`, calculé une fois par tirage) : pour chaque série où le compte a lu un tome numéroté, le plus petit tome connu des sources, ni lu, ni dans Ma liste, ni écarté, au-dessus du plus haut tome lu. Si les deux derniers tomes lus (dans l'ordre des tomes) sont « Bof », la série ne propose plus rien ; une série dont aucune source ne numérote les tomes non plus. Critère `tome-suivant` : 0,30, `plafond: 1`, raison « Tome 12 de Hamish Macbeth », « Tome 28 des Enquêtes en Bretagne ».
 
 Google Books : le catalogue compte ses appels sur 24 h glissantes (`quotaGoogle`, 1 000 par défaut) ; au-delà, Google est sauté et noté dans `erreurs`.
+
+### Mes auteurs, la page à remplir une fois
+
+`/mes-auteurs` (app/mes-auteurs.html, serveur/mes-auteurs.mjs) montre à un compte les livres de ses auteurs préférés ; il touche ceux qu'il a lus (aimé, pas aimé, sans avis) ou veut lire, puis dit ses genres et d'autres auteurs. Aucun onglet n'y mène : elle s'ouvre par `/c/<code>/mes-auteurs`, le lien personnel, qui connecte aussi un ordinateur. Elle reste hors du cache de l'interface.
+
+Les livres préparés et les couvertures ne sont jamais dans le dépôt : `<DATA_DIR>/mes-auteurs/<id du compte>/livres.json` et `<auteur>.jpg` (planche de 6 vignettes par ligne). Sans ce dossier, l'API répond 404 à ce compte. Les réponses vont dans la table `reponses_auteurs`, à part : rien ne change dans les lectures ni dans la liste. `npm run compte -- reponses <id>` les affiche en JSON.
 
 ### PWA et hors connexion
 
