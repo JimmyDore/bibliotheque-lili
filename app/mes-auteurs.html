@@ -88,7 +88,6 @@ const CHOIX = {
 };
 const GOUT = { oui: ['J’aime', '--aime', CHOIX.aime[2]], non: ['Pas pour moi', '--bof', ic('<path d="M6 6l12 12M18 6L6 18"/>')] };
 const GENRES = [['saga-familiale', 'Saga familiale', 'Plusieurs générations, des secrets de famille'], ['feel-good', 'Feel-good', 'Des histoires qui font du bien'], ['romance', 'Romance', 'L’histoire d’amour au centre'], ['polar', 'Polar', 'Une enquête, un coupable à trouver'], ['thriller', 'Thriller', 'Du suspense, de la tension'], ['historique', 'Roman historique', 'Une autre époque']];
-const HUES = { dawson: 350, bishop: 265, kah: 28, levy: 5, riley: 165, sentenac: 32, manel: 340, musso: 215, bellato: 95, boissard: 330, ledig: 135, pancol: 288, grimaldi: 195, thomer: 235, bussi: 18, sabard: 255, djian: 45 };
 
 let auteurs = [], pret = false, vue = '';
 // Une table par collection : id → contenu. Les écritures en attente priment sur ce que la base renvoie.
@@ -157,7 +156,7 @@ function dessinerNav() {
 }
 function dessiner() {
   const i = auteurs.findIndex((a) => a.id === vue), a = auteurs[i];
-  document.documentElement.style.setProperty('--h', a ? HUES[a.id] ?? a.h : vue === 'genres' ? 345 : 220);
+  document.documentElement.style.setProperty('--h', a ? a.h ?? 220 : vue === 'genres' ? 345 : 220);
   if (a) {
     $('#nom').textContent = a.nom;
     $('#vue').innerHTML = `<div class="grille">${a.livres.map((b) => carte(a, b)).join('')}</div>

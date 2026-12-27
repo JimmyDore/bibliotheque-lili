@@ -5,7 +5,7 @@
 //
 // Les livres à montrer sont propres à un compte et ne vont pas dans le dépôt
 // public : ils vivent dans <DATA_DIR>/mes-auteurs/<compte>/, soit livres.json
-// ([{ id, nom, n, livres: [{ id, t, y, s, n, r, k, c }] }]) et une planche de
+// ([{ id, nom, h (teinte), n (rangées de la planche), livres: [{ id, t, y, s, n, r, k, c }] }]) et une planche de
 // couvertures <auteur>.jpg. Sans ce dossier, la page n'existe pas pour le compte.
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
