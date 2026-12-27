@@ -91,15 +91,14 @@ function rangerGroupe(db, { cle, editions }, quand) {
   return id;
 }
 
-// Le plus récent des deux avis (ou statuts) l'emporte ; une lecture vue sur un
-// des deux livres est triée ; deux petits mots différents sont gardés.
+// Le plus récent des deux avis (ou statuts) l'emporte ; deux petits mots
+// différents sont gardés.
 const FUSION_LECTURES = `
   avis = CASE WHEN lectures.avis IS NULL OR (excluded.avis IS NOT NULL AND excluded.maj_le > lectures.maj_le)
               THEN excluded.avis ELSE lectures.avis END,
   mot = CASE WHEN lectures.mot IS NULL OR lectures.mot = excluded.mot THEN excluded.mot
              WHEN excluded.mot IS NULL THEN lectures.mot
              ELSE lectures.mot || char(10) || excluded.mot END,
-  a_trier = min(lectures.a_trier, excluded.a_trier),
   ajoute_le = min(lectures.ajoute_le, excluded.ajoute_le),
   maj_le = max(lectures.maj_le, excluded.maj_le)`;
 
@@ -113,7 +112,7 @@ export const TABLES_DU_LIVRE = {
   editions: 'deplacer',
   imports: 'deplacer',
   suggestions: 'deplacer',
-  lectures: { colonnes: 'avis, mot, a_trier, ajoute_le, maj_le', fusion: FUSION_LECTURES },
+  lectures: { colonnes: 'avis, mot, ajoute_le, maj_le', fusion: FUSION_LECTURES },
   envies: {
     colonnes: 'statut, ajoute_le, maj_le',
     fusion: `statut = CASE WHEN excluded.maj_le > envies.maj_le THEN excluded.statut ELSE envies.statut END,
@@ -124,7 +123,7 @@ export const TABLES_DU_LIVRE = {
     fusion: `reaction = CASE WHEN excluded.le > reactions.le THEN excluded.reaction ELSE reactions.reaction END,
       le = max(reactions.le, excluded.le)`,
   },
-  tri_passes: { colonnes: 'passe_le', fusion: 'passe_le = max(tri_passes.passe_le, excluded.passe_le)' },
+  liseuse: { colonnes: 'ajoute_le', fusion: 'ajoute_le = min(liseuse.ajoute_le, excluded.ajoute_le)' },
   couvertures: null,
   classements: null,
   reserve: null,
@@ -143,6 +142,8 @@ function fusionnerLivres(db, id, dans) {
       ).run(dans, id);
     }
   }
+  // Lu sous l'un des deux noms : il n'est plus à lire sur la liseuse.
+  db.prepare('DELETE FROM liseuse WHERE livre_id = ? AND compte_id IN (SELECT compte_id FROM lectures WHERE livre_id = ?)').run(dans, dans);
   db.prepare('DELETE FROM livres WHERE id = ?').run(id);
 }
 
@@ -174,8 +175,8 @@ export const SQL_LIVRE_CONNU = `EXISTS (SELECT 1 FROM editions WHERE editions.li
 export const estConnu = (db, id) => Boolean(db.prepare(`SELECT ${SQL_LIVRE_CONNU} AS connu FROM livres WHERE id = ?`).get(id)?.connu);
 
 /**
- * Les livres de la bibliothèque d'un compte (Déjà lus et Ma liste, livres
- * inconnus compris) qui correspondent à une recherche : chaque mot cherché
+ * Les livres de la bibliothèque d'un compte (Déjà lus, Ma liste et la
+ * liseuse, livres inconnus compris) qui correspondent à une recherche : chaque mot cherché
  * apparaît dans le titre, l'auteur ou la série, sans égard aux accents ni aux
  * majuscules.
  */
@@ -185,10 +186,11 @@ export function deSaBibliotheque(db, compteId, demande) {
   return db
     .prepare(
       `SELECT * FROM livres WHERE id IN (SELECT livre_id FROM lectures WHERE compte_id = ?
-                                       UNION SELECT livre_id FROM envies WHERE compte_id = ?)
+                                       UNION SELECT livre_id FROM envies WHERE compte_id = ?
+                                       UNION SELECT livre_id FROM liseuse WHERE compte_id = ?)
        ORDER BY titre`,
     )
-    .all(compteId, compteId)
+    .all(compteId, compteId, compteId)
     .filter((l) => {
       const texte = ` ${normaliser([l.titre, l.auteur, l.serie].filter(Boolean).join(' '))} `;
       return mots.every((m) => texte.includes(m));

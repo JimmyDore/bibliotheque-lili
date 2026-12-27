@@ -2,7 +2,7 @@
 //
 // Une série est un nom normalisé et un auteur (cleSerie : « Une enquête du
 // commissaire Dupin » et « Commissaire Dupin » sont la même). Son tome suivant
-// est le plus petit tome connu des sources, ni lu, ni dans Ma liste, ni écarté
+// est le plus petit tome connu des sources, ni lu, ni sur la liseuse, ni dans Ma liste, ni écarté
 // par « Pas pour moi », au-dessus du plus haut tome lu. Une série dont les deux
 // derniers tomes lus sont « Bof » ne propose plus rien, pas plus qu'une série
 // dont aucune source ne connaît les tomes, ni une série dont tous les tomes lus
@@ -20,12 +20,13 @@ export function tomesSuivants(db, compteId) {
     .prepare(
       `SELECT livres.id, livres.serie, livres.tome, livres.auteur, ${SQL_LIVRE_CONNU} AS connu,
               x.livre_id IS NOT NULL AS lu, x.avis, livres.id IN ${SQL_LIVRES_JEUNESSE} AS jeunesse,
-              EXISTS (SELECT 1 FROM envies e WHERE e.compte_id = ? AND e.livre_id = livres.id) AS enListe,
+              (EXISTS (SELECT 1 FROM envies e WHERE e.compte_id = ? AND e.livre_id = livres.id)
+               OR EXISTS (SELECT 1 FROM liseuse e WHERE e.compte_id = ? AND e.livre_id = livres.id)) AS dejaLa,
               EXISTS (SELECT 1 FROM reactions r WHERE r.compte_id = ? AND r.livre_id = livres.id AND r.reaction = 'pas-pour-moi') AS ecarte
        FROM livres LEFT JOIN lectures x ON x.livre_id = livres.id AND x.compte_id = ?
        WHERE livres.serie IS NOT NULL AND livres.tome IS NOT NULL`,
     )
-    .all(compteId, compteId, compteId);
+    .all(compteId, compteId, compteId, compteId);
 
   const parSerie = new Map();
   for (const l of livres) {
@@ -43,7 +44,7 @@ export function tomesSuivants(db, compteId) {
     if (lus.length >= 2 && lus.slice(-2).every((l) => l.avis === 'bof')) continue;
     const plusHaut = lus.at(-1).tome;
     const suivant = tomes
-      .filter((l) => !l.lu && l.connu && !l.enListe && !l.ecarte && l.tome > plusHaut)
+      .filter((l) => !l.lu && l.connu && !l.dejaLa && !l.ecarte && l.tome > plusHaut)
       .sort((a, b) => a.tome - b.tome || a.id - b.id)[0];
     if (suivant) suivants.set(suivant.id, { serie: suivant.serie, tome: suivant.tome });
   }

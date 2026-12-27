@@ -15,14 +15,14 @@ const PAR_NUIT = 5;
 /**
  * Les prochains livres à essayer : jamais essayés d'abord, puis le plus ancien
  * essai. Sans auteur, aucun résultat ne peut être sûr ; et un livre que
- * personne n'a lu ni mis dans sa liste n'intéresse plus personne.
+ * personne n'a lu, ni mis dans sa liste, ni sur sa liseuse, n'intéresse plus personne.
  */
 const prochains = (db, max) =>
   db
     .prepare(
       `SELECT id, titre, auteur, tome FROM livres LEFT JOIN essais ON essais.livre_id = livres.id
        WHERE NOT ${SQL_LIVRE_CONNU} AND auteur != ''
-         AND id IN (SELECT livre_id FROM lectures UNION SELECT livre_id FROM envies)
+         AND id IN (SELECT livre_id FROM lectures UNION SELECT livre_id FROM envies UNION SELECT livre_id FROM liseuse)
        ORDER BY coalesce(essaye_le, ''), id LIMIT ?`,
     )
     .all(max);

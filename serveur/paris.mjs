@@ -1,5 +1,5 @@
-// L'heure de Paris, été comme hiver : le jour des suggestions, la pause du
-// tri et l'heure de la collecte nocturne se comptent tous à Paris.
+// L'heure de Paris, été comme hiver : le jour des suggestions et
+// l'heure de la collecte nocturne se comptent à Paris.
 
 const FORMAT_PARIS = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Europe/Paris',

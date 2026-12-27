@@ -137,16 +137,22 @@ test('« Encore » donne 3 autres suggestions, sans répétition dans la journé
   assert.deepEqual((await lili.duJour()).suggestions.map((s) => s.id), jour.suggestions.map((s) => s.id));
 });
 
-test('jamais un livre lu, dans Ma liste, écarté par « Pas pour moi » ou inconnu des sources', async () => {
+test('jamais un livre lu, sur la liseuse, dans Ma liste, écarté par « Pas pour moi » ou inconnu des sources', async () => {
   const { b, lecteur, lili, lus, beaton, leon } = await liliAvecReserve();
   // Un livre de Ma liste, un autre lu après la collecte.
   await lili.appeler(`/api/liste/${beaton[2].id}`, { method: 'PUT' });
   await lili.lu(leon[1].id, 'aime');
+  // Un livre déjà sur sa liseuse.
+  const surLiseuse = await lili.appeler('/api/import/livre', {
+    method: 'PUT',
+    corps: { ligne: 'liseuse.mobi', livreId: beaton[3].id, titre: beaton[3].titre, auteur: beaton[3].auteur },
+  });
+  assert.equal(surLiseuse.status, 200);
   // Un livre inconnu gardé par l'import d'un autre compte, d'un auteur
   // qu'elle aime : il n'a qu'une édition « fichier », il reste inconnu, et la
   // collecte suivante ne le suggère pas.
   const jimmy = await lecteur('Jimmy');
-  const importe = await jimmy.appeler('/api/import/lecture', {
+  const importe = await jimmy.appeler('/api/import/livre', {
     method: 'PUT',
     corps: { ligne: 'Agatha Raisin T99 _ Le chat du fichier - M.C. Beaton.mobi', titre: 'Le chat du fichier', auteur: 'M.C. Beaton', serie: 'Agatha Raisin', tome: 99 },
   });
@@ -161,7 +167,7 @@ test('jamais un livre lu, dans Ma liste, écarté par « Pas pour moi » ou inco
   // Il disparaît aussitôt de la série du jour.
   assert.ok(!(await lili.duJour()).suggestions.some((s) => s.id === ecarte.id));
 
-  const interdits = new Set([...lus.map((l) => l.id), beaton[2].id, leon[1].id, inconnu, ecarte.id]);
+  const interdits = new Set([...lus.map((l) => l.id), beaton[2].id, beaton[3].id, leon[1].id, inconnu, ecarte.id]);
   const vues = premiere.slice(1).map((s) => s.id);
   for (let jour = 13; jour <= 16; jour++) {
     for (let i = 0; i < 6; i++) vues.push(...(await lili.encore()).suggestions.map((s) => s.id));

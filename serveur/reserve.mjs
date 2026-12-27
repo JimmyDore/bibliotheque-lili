@@ -27,7 +27,7 @@ export function ajouterALaReserve(db, livreIds, origine, quand) {
 /**
  * Les livres de la réserve qu'un compte peut se voir suggérer : connus (au
  * moins une édition d'une source, pas seulement le nom de fichier d'un
- * import : SQL_LIVRE_CONNU), ni lus, ni dans Ma liste, ni écartés par
+ * import : SQL_LIVRE_CONNU), ni lus, ni sur la liseuse, ni dans Ma liste, ni écartés par
  * « Pas pour moi », ni livres jeunesse, ni simples noms de série
  * (detecteurDeSeries). Chaque livre porte son classement et, de ses éditions,
  * éditeurs, collections et popularité.
@@ -57,10 +57,11 @@ export function candidatsDuCompte(db, compteId) {
          AND ${EN_FRANCAIS}
          AND livres.id NOT IN ${SQL_LIVRES_JEUNESSE}
          AND NOT EXISTS (SELECT 1 FROM lectures x WHERE x.compte_id = ? AND x.livre_id = livres.id)
+         AND NOT EXISTS (SELECT 1 FROM liseuse x WHERE x.compte_id = ? AND x.livre_id = livres.id)
          AND NOT EXISTS (SELECT 1 FROM envies x WHERE x.compte_id = ? AND x.livre_id = livres.id)
          AND NOT EXISTS (SELECT 1 FROM reactions x WHERE x.compte_id = ? AND x.livre_id = livres.id AND x.reaction = 'pas-pour-moi')`,
     )
-    .all(compteId, compteId, compteId)
+    .all(compteId, compteId, compteId, compteId)
     .map((l) => ({ ...l, chats: Boolean(l.chats), editions: JSON.parse(l.editions) }))
     .filter((l) => !estNomDeSerie(l));
 }

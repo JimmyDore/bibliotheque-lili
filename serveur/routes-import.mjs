@@ -4,8 +4,8 @@
 //   POST /api/import/decoder { lignes }   titre, auteur, série, tome de chaque ligne, et si elle est déjà importée
 //   POST /api/import/chercher { titre, auteur, serie, tome }
 //                                         { confiance, livre, candidats, erreurs } (voir confiance() dans import.mjs)
-//   PUT  /api/import/lecture { ligne, livreId?, titre, auteur, serie, tome }
-//                                         lecture « à trier » sur le livre choisi, ou sur un livre inconnu ; { livre, nouvelle }
+//   PUT  /api/import/livre { ligne, livreId?, titre, auteur, serie, tome }
+//                                         pose sur la liseuse le livre choisi, ou un livre inconnu ; { livre, nouvelle }
 import { Hono } from 'hono';
 import { decoderLignes } from './noms-de-fichiers.mjs';
 import { lignesImportees, chercherPourImport, confiance, importerLigne } from './import.mjs';
@@ -50,7 +50,7 @@ export function routesImport({ db, maintenant, catalogue, enrichisseur }) {
     return c.json({ confiance: juge.confiance, livre, candidats, erreurs });
   });
 
-  app.put('/lecture', async (c) => {
+  app.put('/livre', async (c) => {
     const corps = await c.req.json().catch(() => null);
     const ligne = texte(corps?.ligne);
     const decode = livreDecode(corps);

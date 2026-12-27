@@ -55,15 +55,22 @@
     <p class="etat" data-etat aria-live="polite"></p>
     <ul class="resultats" data-resultats></ul>
   </section>
+  <div class="mes-livres" data-mes-livres hidden>
+    <h1>Mes livres</h1>
+    <nav class="rayons" aria-label="Mes livres">
+      <a href="#liste" data-rayon="liste">Ma liste</a>
+      <a href="#lus" data-rayon="lus">Déjà lus</a>
+      <a href="#liseuse" data-rayon="liseuse">Ma liseuse</a>
+    </nav>
+  </div>
   <section class="panneau" id="liste" data-panneau="liste" aria-labelledby="titre-liste" hidden>
-    <h1 id="titre-liste">Ma liste</h1>
+    <h2 class="lu-seulement" id="titre-liste">Ma liste</h2>
     <p class="vide" data-liste-vide hidden>Ta liste est vide pour l’instant. Ajoute un livre depuis sa fiche, dans Chercher.</p>
     <p class="etat" data-liste-etat aria-live="polite"></p>
     <div data-liste-groupes></div>
   </section>
   <section class="panneau" id="lus" data-panneau="lus" aria-labelledby="titre-lus" hidden>
-    <h1 id="titre-lus">Déjà lus</h1>
-    <button type="button" class="tri-compteur" data-tri-compteur hidden></button>
+    <h2 class="lu-seulement" id="titre-lus">Déjà lus</h2>
     <form class="recherche" role="search" data-lus-recherche hidden>
       <label for="champ-lus">Chercher dans mes lectures</label>
       <div class="recherche-ligne">
@@ -74,6 +81,12 @@
     <p class="vide" data-lus-vide hidden>Tes lectures apparaîtront ici. Touche « Je l’ai lu » sur un livre de ta liste ou sur sa fiche.</p>
     <p class="etat" data-lus-etat aria-live="polite"></p>
     <ul class="resultats" data-lus-resultats></ul>
+  </section>
+  <section class="panneau" id="liseuse" data-panneau="liseuse" aria-labelledby="titre-liseuse" hidden>
+    <h2 class="lu-seulement" id="titre-liseuse">Ma liseuse</h2>
+    <p class="vide" data-liseuse-intro hidden></p>
+    <p class="etat" data-liseuse-etat aria-live="polite"></p>
+    <div data-liseuse-auteurs></div>
   </section>
 </main>
 
@@ -86,13 +99,9 @@
     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5.5 5.5"/></svg>
     <span>Chercher</span>
   </a>
-  <a href="#liste" data-onglet="liste">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v18l-5-4-5 4z"/></svg>
-    <span>Ma liste</span>
-  </a>
-  <a href="#lus" data-onglet="lus">
+  <a href="#liste" data-onglet="mes-livres">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5C6.5 4 9.5 4 12 6c2.5-2 5.5-2 8-.5V19c-2.5-1.5-5.5-1.5-8 .5-2.5-2-5.5-2-8-.5z"/><path d="M12 6v13.5"/></svg>
-    <span>Déjà lus</span>
+    <span>Mes livres</span>
   </a>
 </nav>
 
@@ -127,32 +136,10 @@
   <div class="feuille-choix" data-feuille-avis-choix></div>
   <button type="button" class="feuille-annuler" data-feuille-avis-plus-tard>Je le dirai plus tard</button>
 </dialog>
-<dialog class="tri" data-tri aria-labelledby="tri-titre">
-  <p class="tri-reste" data-tri-reste aria-live="polite" tabindex="-1" autofocus></p>
-  <div class="tri-livre" data-tri-livre>
-    <img class="couverture" data-tri-couverture alt="" width="300" height="450">
-    <h2 id="tri-titre" data-tri-titre></h2>
-    <p class="tri-auteur" data-tri-auteur></p>
-    <p class="tri-serie" data-tri-serie></p>
-  </div>
-  <div class="tri-choix" data-tri-choix>
-    <button type="button" class="tri-bouton" data-tri-avis="aime" data-action><svg class="icone icone-coeur" aria-hidden="true"><use href="#i-coeur"/></svg>Lu, j’ai aimé</button>
-    <button type="button" class="tri-bouton" data-tri-avis="bof" data-action><svg class="icone icone-bof" aria-hidden="true"><use href="#i-bof"/></svg>Lu, bof</button>
-    <button type="button" class="tri-bouton" data-tri-pas-lu data-action><svg class="icone icone-signet" aria-hidden="true"><use href="#i-signet"/></svg>Pas encore lu</button>
-    <button type="button" class="tri-passer" data-tri-passer data-action>Passer</button>
-  </div>
-  <div class="tri-fin" data-tri-fin hidden>
-    <img src="/chat.svg" alt="" width="120" height="120">
-    <h2>Tout est trié !</h2>
-    <p>Ta bibliothèque est rangée. Bonne lecture&nbsp;!</p>
-  </div>
-  <p class="etat" data-tri-etat aria-live="polite"></p>
-  <button type="button" class="tri-arreter" data-tri-arreter>J’arrête pour aujourd’hui</button>
-</dialog>
 <script type="module" src="/chercher.js"></script>
 <script type="module" src="/liste.js"></script>
 <script type="module" src="/lus.js"></script>
 <script type="module" src="/decouvrir.js"></script>
-<script type="module" src="/tri.js"></script>
+<script type="module" src="/liseuse.js"></script>
 </body>
 </html>

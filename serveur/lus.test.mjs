@@ -38,7 +38,7 @@ test('un livre ajouté aux lus depuis sa fiche arrive dans Déjà lus, sans doub
   const livre = livres[0];
   const res = await lu(livre.id);
   assert.equal(res.status, 200);
-  assert.deepEqual((await res.json()).etat.lu, { avis: null, mot: null, ajoute_le: '2026-12-12T10:00:00.000Z', a_trier: false });
+  assert.deepEqual((await res.json()).etat.lu, { avis: null, mot: null, ajoute_le: '2026-12-12T10:00:00.000Z' });
   b.avancer(60_000);
   assert.equal((await lu(livre.id)).status, 200);
   const { livres: lus } = await dejaLus();
@@ -118,7 +118,7 @@ test('une lecture se supprime, sans revenir dans Ma liste ; la supprimer deux fo
   await lu(livres[1].id);
   const res = await supprimer(livres[0].id);
   assert.equal(res.status, 200);
-  assert.deepEqual((await res.json()).etat, { liste: null, lu: null, reaction: null });
+  assert.deepEqual((await res.json()).etat, { liste: null, lu: null, liseuse: false, reaction: null });
   assert.equal((await supprimer(livres[0].id)).status, 200);
   assert.deepEqual((await dejaLus()).livres.map((l) => l.id), [livres[1].id]);
   assert.deepEqual((await maListe()).livres, []);
@@ -156,25 +156,6 @@ test('Déjà lus range du plus récent au plus ancien et cherche dans les lectur
   assert.equal((await dejaLus('bussi')).livres.length, 4);
   const vide = await dejaLus('Donna Leon');
   assert.deepEqual(vide.livres, []);
-});
-
-test('une lecture importée est « à trier » ; un avis ou « Je l’ai lu » la trie, le petit mot non', async () => {
-  const { b, lili, livres, lu, dejaLus } = await bancLus();
-  const { ajouterLecture } = await import('./lectures.mjs');
-  const quand = b.maintenant().toISOString();
-  // L'import (ticket 05) passe par cette fonction : elle ne recrée jamais une lecture.
-  for (const l of livres.slice(0, 3)) assert.equal(ajouterLecture(b.db, lili.id, l.id, { quand, aTrier: true }), true);
-  await lu(livres[0].id, { avis: 'aime' });
-  assert.equal(ajouterLecture(b.db, lili.id, livres[0].id, { quand, aTrier: true }), false);
-  await lu(livres[1].id, { mot: 'À relire' });
-  const etats = new Map((await dejaLus()).livres.map((l) => [l.id, l.etat.lu]));
-  assert.deepEqual(
-    livres.slice(0, 3).map((l) => [etats.get(l.id).avis, etats.get(l.id).a_trier]),
-    [['aime', false], [null, true], [null, true]],
-  );
-  // « Je l'ai lu » sans avis : vue, donc triée, et toujours non notée.
-  await lu(livres[2].id);
-  assert.deepEqual((await dejaLus()).livres.find((l) => l.id === livres[2].id).etat.lu.a_trier, false);
 });
 
 test('un compte ne voit ni ne touche jamais les lectures d’un autre', async () => {

@@ -1,9 +1,9 @@
 // Lectures : les livres lus d'un compte, avec un avis (aime, bof ou non noté),
-// un petit mot facultatif, une date d'ajout et l'indicateur « à trier » des
-// lectures importées que le compte n'a pas encore vues sur l'écran de tri.
+// un petit mot facultatif et une date d'ajout.
 // Toutes les fonctions prennent le compte : un compte ne touche jamais aux
 // lectures d'un autre.
 import { mettreEnvie, retirerEnvie } from './envies.mjs';
+import { retirerDeLaLiseuse } from './liseuse.mjs';
 import { normaliser } from './catalogue/texte.mjs';
 
 export const AVIS = ['aime', 'bof'];
@@ -24,13 +24,16 @@ export function enTransaction(db, faire) {
 
 /**
  * « Je l'ai lu » : le livre passe dans les lectures du compte (sans doublon)
- * et quitte Ma liste. Une lecture « à trier » devient triée : le compte l'a vue.
+ * et quitte Ma liste et la liseuse.
  */
 export const marquerLu = (db, compteId, livreId, quand) =>
   enTransaction(db, () => {
-    ajouterLecture(db, compteId, livreId, { quand });
-    db.prepare('UPDATE lectures SET a_trier = 0 WHERE compte_id = ? AND livre_id = ?').run(compteId, livreId);
+    db.prepare(
+      `INSERT INTO lectures (compte_id, livre_id, ajoute_le, maj_le) VALUES (?, ?, ?, ?)
+       ON CONFLICT (compte_id, livre_id) DO NOTHING`,
+    ).run(compteId, livreId, quand, quand);
     retirerEnvie(db, compteId, livreId);
+    retirerDeLaLiseuse(db, compteId, livreId);
   });
 
 /** Supprime une lecture ; rend vrai si le livre était lu. */
@@ -38,7 +41,7 @@ export const supprimerLecture = (db, compteId, livreId) =>
   db.prepare('DELETE FROM lectures WHERE compte_id = ? AND livre_id = ?').run(compteId, livreId).changes > 0;
 
 /**
- * « Pas encore lu » (fiche et écran de tri) : retire la lecture et remet le
+ * « Pas encore lu » (fiche) : retire la lecture et remet le
  * livre dans Ma liste « téléchargé ». Rend faux, sans rien changer, si le
  * livre n'était pas lu.
  */
@@ -50,22 +53,9 @@ export const pasEncoreLu = (db, compteId, livreId, quand) =>
   });
 
 /**
- * Ajoute un livre aux lectures du compte s'il n'y est pas encore ; une lecture
- * existante n'est pas touchée. Rend vrai si la lecture a été créée.
- * L'import (ticket 05) l'appelle avec `aTrier: true`.
- */
-export const ajouterLecture = (db, compteId, livreId, { quand, aTrier = false }) =>
-  db
-    .prepare(
-      `INSERT INTO lectures (compte_id, livre_id, a_trier, ajoute_le, maj_le) VALUES (?, ?, ?, ?, ?)
-       ON CONFLICT (compte_id, livre_id) DO NOTHING`,
-    )
-    .run(compteId, livreId, aTrier ? 1 : 0, quand, quand).changes > 0;
-
-/**
  * Règle l'avis et/ou le petit mot d'une lecture existante. Une clé absente
  * n'est pas touchée ; `avis: null` retire l'avis, un mot vide l'efface.
- * Poser un avis trie la lecture. Rend faux si le livre n'est pas lu.
+ * Rend faux si le livre n'est pas lu.
  */
 export function noterLecture(db, compteId, livreId, { avis, mot }, quand) {
   const champs = [];
@@ -73,7 +63,6 @@ export function noterLecture(db, compteId, livreId, { avis, mot }, quand) {
   if (avis !== undefined) {
     champs.push('avis = ?');
     valeurs.push(avis);
-    if (avis !== null) champs.push('a_trier = 0');
   }
   if (mot !== undefined) {
     champs.push('mot = ?');
@@ -87,16 +76,16 @@ export function noterLecture(db, compteId, livreId, { avis, mot }, quand) {
   );
 }
 
-/** Les lectures du compte pour ces livres : Map livre_id → { avis, mot, ajoute_le, a_trier }. */
+/** Les lectures du compte pour ces livres : Map livre_id → { avis, mot, ajoute_le }. */
 export function lecturesPour(db, compteId, livreIds) {
   if (!livreIds.length) return new Map();
   const lignes = db
     .prepare(
-      `SELECT livre_id, avis, mot, ajoute_le, a_trier FROM lectures
+      `SELECT livre_id, avis, mot, ajoute_le FROM lectures
        WHERE compte_id = ? AND livre_id IN (SELECT value FROM json_each(?))`,
     )
     .all(compteId, JSON.stringify(livreIds));
-  return new Map(lignes.map((l) => [l.livre_id, { avis: l.avis, mot: l.mot, ajoute_le: l.ajoute_le, a_trier: l.a_trier === 1 }]));
+  return new Map(lignes.map((l) => [l.livre_id, { avis: l.avis, mot: l.mot, ajoute_le: l.ajoute_le }]));
 }
 
 /**

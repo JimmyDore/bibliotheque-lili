@@ -28,7 +28,7 @@ async function changer(livre, requete) {
   }
 }
 
-const ajouter = (livre) => changer(livre, () => api(`/api/liste/${livre.id}`, { method: 'PUT' }));
+export const ajouter = (livre) => changer(livre, () => api(`/api/liste/${livre.id}`, { method: 'PUT' }));
 const choisirStatut = (livre, statut) => changer(livre, () => api(`/api/liste/${livre.id}`, { method: 'PUT', corps: { statut } }));
 const retirer = (livre) => changer(livre, () => api(`/api/liste/${livre.id}`, { method: 'DELETE' }));
 
@@ -68,14 +68,20 @@ function poserActions(livre) {
     actions.replaceChildren();
     return;
   }
-  if (!livre.etat?.liste) {
-    actions.replaceChildren(bouton('Ajouter à ma liste', 'action-principale', () => ajouter(livre), { icone: 'plus' }), lu);
-    return;
-  }
   const marque = document.createElement('p');
   marque.className = 'fiche-etat';
   marque.textContent = texteEtat(livre.etat);
-  actions.replaceChildren(marque, bouton('Changer le statut', 'action-secondaire', () => ouvrirFeuille(livre)), lu);
+  const plusLa = bouton('Plus sur ma liseuse', 'action-discrete', () => {
+    if (confirm(`« ${livre.titre} » n’est plus sur ta liseuse ?`)) changer(livre, () => api(`/api/liseuse/${livre.id}`, { method: 'DELETE' }));
+  });
+  actions.replaceChildren(
+    ...(marque.textContent ? [marque] : []),
+    livre.etat?.liste
+      ? bouton('Changer le statut', 'action-secondaire', () => ouvrirFeuille(livre))
+      : bouton('Ajouter à ma liste', 'action-principale', () => ajouter(livre), { icone: 'plus' }),
+    lu,
+    ...(livre.etat?.liseuse ? [plusLa] : []),
+  );
 }
 document.addEventListener('fiche-ouverte', ({ detail }) => poserActions(detail));
 

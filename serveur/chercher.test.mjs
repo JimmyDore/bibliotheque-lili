@@ -131,7 +131,7 @@ test('les livres de sa bibliothèque, inconnus compris, sortent en tête quand i
   const { b, lili, chercher } = await bancAvec(['nympheas-noirs']);
   const appeler = (chemin, init = {}) => b.requete(chemin, { cookie: lili.cookie, accept: 'application/json', ...init });
   // Un livre que les sources ne connaissent pas, gardé par l'import.
-  const importe = await appeler('/api/import/lecture', {
+  const importe = await appeler('/api/import/livre', {
     method: 'PUT',
     corps: { ligne: 'Les Nymphéas noirs de Giverny - Lise Moreau.mobi', titre: 'Les Nymphéas noirs de Giverny', auteur: 'Lise Moreau' },
   });
@@ -145,7 +145,7 @@ test('les livres de sa bibliothèque, inconnus compris, sortent en tête quand i
   assert.deepEqual(new Set(livres.slice(0, 2).map((l) => l.id)), new Set([inconnu, roman.id]));
   assert.equal(livres.filter((l) => l.id === roman.id).length, 1, 'pas de doublon');
   const deLili = livres.find((l) => l.id === inconnu);
-  assert.equal(deLili.etat.lu.a_trier, true);
+  assert.deepEqual([deLili.etat.liseuse, deLili.etat.lu], [true, null]);
 
   // Les sources en panne : sa bibliothèque répond quand même.
   const seul = await chercher({ q: 'moreau giverny' });

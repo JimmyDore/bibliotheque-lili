@@ -35,7 +35,7 @@ export function routesLus({ db, maintenant }) {
     const quand = maintenant().toISOString();
     enTransaction(db, () => {
       // Sans avis ni mot, c'est « Je l'ai lu » ; sinon on note une lecture,
-      // créée au besoin (le petit mot seul ne trie pas une lecture importée).
+      // créée au besoin.
       const seulementLu = avis === undefined && mot === undefined;
       if (seulementLu || !lecturesPour(db, compteId, [id]).has(id)) marquerLu(db, compteId, id, quand);
       noterLecture(db, compteId, id, { avis, mot }, quand);

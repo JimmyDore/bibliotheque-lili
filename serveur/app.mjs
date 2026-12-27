@@ -20,7 +20,7 @@ import { routesChercher, routesLivres } from './routes-livres.mjs';
 import { routesListe } from './routes-liste.mjs';
 import { routesLus } from './routes-lus.mjs';
 import { routesImport } from './routes-import.mjs';
-import { routesTri } from './routes-tri.mjs';
+import { routesLiseuse } from './routes-liseuse.mjs';
 import { routesMesAuteurs } from './routes-mes-auteurs.mjs';
 import { creerEnrichisseur } from './enrichissement.mjs';
 import { creerCollecte, FAMILLES } from './collecte.mjs';
@@ -207,7 +207,7 @@ export function creerApp({
   app.route('/api/lus', routesLus(deps));
   app.route('/api/suggestions', routesSuggestions(deps));
   app.route('/api/import', routesImport(deps));
-  app.route('/api/tri', routesTri(deps));
+  app.route('/api/liseuse', routesLiseuse(deps));
   app.route('/api/mes-auteurs', routesMesAuteurs(deps));
 
   app.all('/api/*', (c) => c.json({ erreur: 'Introuvable' }, 404));

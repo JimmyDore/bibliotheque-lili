@@ -28,7 +28,7 @@ async function bancSeries() {
       catalogue: (auteur) => lire(`/api/chercher?${new URLSearchParams({ auteur })}`),
       lu: (id, avis) => appeler(`/api/lus/${id}`, { method: 'PUT', corps: avis ? { avis } : undefined }),
       enListe: (id) => appeler(`/api/liste/${id}`, { method: 'PUT' }),
-      importer: (corps) => lire('/api/import/lecture', { method: 'PUT', corps }),
+      importer: (corps) => lire('/api/import/livre', { method: 'PUT', corps }),
       duJour: () => lire('/api/suggestions'),
       encore: () => lire('/api/suggestions/encore', { method: 'POST' }),
       reagir: (id, reaction) => appeler(`/api/suggestions/${id}/reaction`, { method: 'PUT', corps: { reaction } }),
@@ -171,18 +171,19 @@ test('une série dont aucune source ne connaît les tomes ne propose rien', asyn
   assert.deepEqual(tires.filter((s) => s.critere === 'tome-suivant'), []);
 });
 
-test('un livre importé que les sources ignorent compte dans sa série, nommée autrement par son fichier', async () => {
+test('un livre lu que les sources ignorent compte dans sa série, nommée autrement par son fichier', async () => {
   const { b, lecteur, collecte } = await bancSeries();
   const lili = await lecteur('Lili');
   await collecte();
   // Un livre inconnu : « Agatha Raisin » dans le nom de fichier, « Agatha Raisin enquête » chez Apple.
-  await lili.importer({
+  const { livre } = await lili.importer({
     ligne: 'Agatha Raisin T5 _ Un titre que personne ne connait - M.C. Beaton.mobi',
     titre: 'Un titre que personne ne connait',
     auteur: 'M.C. Beaton',
     serie: 'Agatha Raisin',
     tome: 5,
   });
+  await lili.lu(livre.id);
   b.regler('2026-12-12T10:00:00Z');
   const [premiere] = (await lili.duJour()).suggestions;
   assert.equal(premiere.titre, 'Vacances tous risques');

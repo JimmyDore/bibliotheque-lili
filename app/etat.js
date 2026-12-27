@@ -1,5 +1,5 @@
 // État d'un livre pour le compte : ce que l'API joint à chaque livre
-// (`etat: { liste: { statut } | null, lu: { avis, mot, … } | null }`), dit en
+// (`etat: { liste: { statut } | null, lu: { avis, mot, … } | null, liseuse: bool }`), dit en
 // mots, et le fetch commun.
 import { signalerReseau } from './hors-ligne.js';
 
@@ -17,14 +17,15 @@ export const AVIS = [
   { code: 'bof', libelle: 'Bof', icone: 'bof' },
 ];
 
-/** « Déjà lu · j’ai aimé », « Dans ma liste · à chercher », ou '' si le livre n'est ni lu ni dans la liste. */
+/** « Déjà lu · j’ai aimé », « Dans ma liste · à chercher », « Déjà sur ta liseuse », ou ''. */
 export function texteEtat(etat) {
   if (etat?.lu) {
     const avis = AVIS.find((a) => a.code === etat.lu.avis);
     return avis ? `Déjà lu · ${avis.libelle.toLowerCase()}` : 'Déjà lu';
   }
-  if (!etat?.liste) return '';
-  return `Dans ma liste · ${libelleStatut(etat.liste.statut).toLowerCase()}`;
+  if (!etat?.liste) return etat?.liseuse ? 'Déjà sur ta liseuse' : '';
+  const enPlus = etat.liseuse && etat.liste.statut !== 'telecharge' ? ' · déjà sur ta liseuse' : '';
+  return `Dans ma liste · ${libelleStatut(etat.liste.statut).toLowerCase()}${enPlus}`;
 }
 
 /**

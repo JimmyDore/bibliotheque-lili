@@ -1,4 +1,4 @@
-// Importe les lectures d'un compte depuis une liste de noms de fichiers Kindle,
+// Importe les livres de la liseuse d'un compte depuis une liste de noms de fichiers Kindle,
 // depuis le Mac de Jimmy, contre la production ou une instance locale.
 //
 //   npm run import -- <fichier.txt>                          production
@@ -14,8 +14,8 @@
 // limites (Apple ~20 appels par minute : compter une vingtaine de minutes pour
 // 450 livres). Un livre trouvé à coup sûr est importé aussitôt ; les lignes
 // douteuses ou introuvables sont montrées à la fin, pour choisir un candidat,
-// corriger la ligne, garder le livre comme inconnu ou passer. Toutes les
-// lectures sont créées « à trier », sans avis. La commande peut être relancée :
+// corriger la ligne, garder le livre comme inconnu ou passer. Les livres
+// vont dans Ma liseuse, pas dans Déjà lus. La commande peut être relancée :
 // une ligne déjà importée n'est ni recherchée ni recréée, et les lignes passées
 // ou dont une source n'a pas répondu sont reprises.
 import { readFileSync } from 'node:fs';
@@ -98,7 +98,7 @@ export async function importer({ base, code, lignes, fetch = globalThis.fetch, d
   const decrire = (l) => [l.titre, l.auteur, l.serie && `${l.serie}${l.tome ? ` ${l.tome}` : ''}`].filter(Boolean).join(' · ');
   const chercher = (l) => api('POST', '/api/import/chercher', { titre: l.titre, auteur: l.auteur, serie: l.serie, tome: l.tome });
   const importerLigne = async (l, livreId) => {
-    await api('PUT', '/api/import/lecture', { ligne: l.ligne, livreId, titre: l.titre, auteur: l.auteur, serie: l.serie, tome: l.tome });
+    await api('PUT', '/api/import/livre', { ligne: l.ligne, livreId, titre: l.titre, auteur: l.auteur, serie: l.serie, tome: l.tome });
     bilan.importes += 1;
     if (!livreId) bilan.inconnus += 1;
   };

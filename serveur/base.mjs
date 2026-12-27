@@ -80,16 +80,23 @@ CREATE TABLE IF NOT EXISTS envies (
 );
 
 -- Une lecture : un livre lu par un compte (voir serveur/lectures.mjs). L'avis
--- vaut 'aime', 'bof' ou NULL (non noté). « a_trier » marque une lecture
--- importée que le compte n'a pas encore vue sur l'écran de tri.
+-- vaut 'aime', 'bof' ou NULL (non noté).
 CREATE TABLE IF NOT EXISTS lectures (
   compte_id INTEGER NOT NULL REFERENCES comptes(id) ON DELETE CASCADE,
   livre_id  INTEGER NOT NULL REFERENCES livres(id) ON DELETE CASCADE,
   avis      TEXT    CHECK (avis IN ('aime', 'bof')),
   mot       TEXT,
-  a_trier   INTEGER NOT NULL DEFAULT 0,
   ajoute_le TEXT    NOT NULL,
   maj_le    TEXT    NOT NULL,
+  PRIMARY KEY (compte_id, livre_id)
+);
+
+-- Ma liseuse : un livre téléchargé sur la liseuse d'un compte, pas encore lu
+-- (voir serveur/liseuse.mjs).
+CREATE TABLE IF NOT EXISTS liseuse (
+  compte_id INTEGER NOT NULL REFERENCES comptes(id) ON DELETE CASCADE,
+  livre_id  INTEGER NOT NULL REFERENCES livres(id) ON DELETE CASCADE,
+  ajoute_le TEXT    NOT NULL,
   PRIMARY KEY (compte_id, livre_id)
 );
 
@@ -183,19 +190,6 @@ CREATE TABLE IF NOT EXISTS essais (
   essaye_le TEXT    NOT NULL
 );
 
--- Écran de tri (serveur/tri.mjs) : les livres « passés », remis en fin de file,
--- et le jour où le compte a dit « J'arrête pour aujourd'hui ».
-CREATE TABLE IF NOT EXISTS tri_passes (
-  compte_id INTEGER NOT NULL REFERENCES comptes(id) ON DELETE CASCADE,
-  livre_id  INTEGER NOT NULL REFERENCES livres(id) ON DELETE CASCADE,
-  passe_le  TEXT    NOT NULL,
-  PRIMARY KEY (compte_id, livre_id)
-);
-CREATE TABLE IF NOT EXISTS tri_pauses (
-  compte_id INTEGER PRIMARY KEY REFERENCES comptes(id) ON DELETE CASCADE,
-  jour      TEXT    NOT NULL  -- AAAA-MM-JJ, heure de Paris
-);
-
 -- Réponses à la page « Mes auteurs » (serveur/mes-auteurs.mjs), gardées à part
 -- des lectures. sorte : livres | genres | ajouts | auteurs ; contenu : JSON.
 CREATE TABLE IF NOT EXISTS reponses_auteurs (
@@ -209,6 +203,35 @@ CREATE TABLE IF NOT EXISTS reponses_auteurs (
 );
 `;
 
+/**
+ * Une base d'avant Ma liseuse rangeait les livres importés parmi les lectures,
+ * « à trier ». Ils n'étaient pas lus : ils passent sur la liseuse, sauf ceux
+ * qui portent un avis ou un petit mot. La colonne et les tables de l'écran de
+ * tri disparaissent ensuite, donc ce passage n'a lieu qu'une fois.
+ */
+function migrerLeTri(db) {
+  const aTrier = () => db.prepare("SELECT 1 FROM pragma_table_info('lectures') WHERE name = 'a_trier'").get();
+  if (!aTrier()) return;
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    // Un autre processus (npm run compte) a pu passer entre-temps.
+    if (aTrier()) {
+      db.exec(`
+        INSERT OR IGNORE INTO liseuse (compte_id, livre_id, ajoute_le)
+          SELECT compte_id, livre_id, ajoute_le FROM lectures WHERE a_trier = 1 AND avis IS NULL AND mot IS NULL;
+        DELETE FROM lectures WHERE a_trier = 1 AND avis IS NULL AND mot IS NULL;
+        ALTER TABLE lectures DROP COLUMN a_trier;
+        DROP TABLE IF EXISTS tri_passes;
+        DROP TABLE IF EXISTS tri_pauses;
+      `);
+    }
+    db.exec('COMMIT');
+  } catch (e) {
+    db.exec('ROLLBACK');
+    throw e;
+  }
+}
+
 /** @param {string} chemin fichier de la base, ou ':memory:' pour les tests */
 export function ouvrirBase(chemin) {
   const db = new DatabaseSync(chemin);
@@ -219,5 +242,6 @@ export function ouvrirBase(chemin) {
   }
   db.exec('PRAGMA foreign_keys = ON');
   db.exec(SCHEMA);
+  migrerLeTri(db);
   return db;
 }

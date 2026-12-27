@@ -1,18 +1,25 @@
-// Navigation entre les 4 onglets par l'ancre de l'adresse (#decouvrir,
-// #chercher, #liste, #lus). À découvrir s'ouvre par défaut.
-const ONGLETS = ['decouvrir', 'chercher', 'liste', 'lus'];
+// Navigation par l'ancre de l'adresse. Trois onglets : À découvrir (par défaut),
+// Chercher et Mes livres, qui a trois rayons : #liste, #lus et #liseuse.
+const RAYONS = ['liste', 'lus', 'liseuse'];
+const PANNEAUX = ['decouvrir', 'chercher', ...RAYONS];
 const PAR_DEFAUT = 'decouvrir';
+
+function marquer(liens, cle, actif) {
+  for (const lien of liens) {
+    if (lien.dataset[cle] === actif) lien.setAttribute('aria-current', 'page');
+    else lien.removeAttribute('aria-current');
+  }
+}
 
 function afficher() {
   const demande = location.hash.slice(1);
-  const actif = ONGLETS.includes(demande) ? demande : PAR_DEFAUT;
+  const actif = PANNEAUX.includes(demande) ? demande : PAR_DEFAUT;
   for (const panneau of document.querySelectorAll('[data-panneau]')) {
     panneau.hidden = panneau.dataset.panneau !== actif;
   }
-  for (const lien of document.querySelectorAll('[data-onglet]')) {
-    if (lien.dataset.onglet === actif) lien.setAttribute('aria-current', 'page');
-    else lien.removeAttribute('aria-current');
-  }
+  document.querySelector('[data-mes-livres]').hidden = !RAYONS.includes(actif);
+  marquer(document.querySelectorAll('[data-rayon]'), 'rayon', actif);
+  marquer(document.querySelectorAll('[data-onglet]'), 'onglet', RAYONS.includes(actif) ? 'mes-livres' : actif);
   window.scrollTo(0, 0);
 }
 

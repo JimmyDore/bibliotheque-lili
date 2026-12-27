@@ -25,7 +25,7 @@ SESSION_SECRET=dev COOKIE_SECURE=false npm start   # http://localhost:8787
 npm run carte                              # demande le code ou l'URL /c/<code>, sans l'afficher
 pbpaste | npm run carte -- --sortie <dossier>
 
-# Import des lectures depuis les noms de fichiers Kindle (fichier hors du repo) :
+# Import de la liseuse depuis les noms de fichiers Kindle (fichier hors du repo) :
 npm run import -- ~/Documents/bibliotheque-lili-donnees/fichiers.txt                  # production
 npm run import -- <fichier> --url http://localhost:8787                              # instance locale
 npm run import -- <fichier> --garder-introuvables                                    # ne demande que les lignes douteuses
@@ -34,7 +34,7 @@ npm run import -- <fichier> --sans-revue                                        
 
 La carte sort par défaut dans `~/Documents/bibliotheque-lili-donnees/carte/`, jamais dans le repo : un PDF A6 recto-verso, une feuille A4 avec traits de coupe (imprimer en taille réelle, recto-verso bord long) et deux aperçus PNG. Le QR code de chaque PDF est relu après coup ; s'il ne redonne pas l'URL, la commande échoue.
 
-L'import demande le code du compte (ou l'URL `/c/<code>`) sans l'afficher, ou le lit dans `CODE_COMPTE`. Une ligne par livre : nom de fichier, « Titre - Auteur » ou titre seul. Chaque livre trouvé à coup sûr est importé aussitôt ; à la fin, chaque ligne douteuse ou introuvable se règle par un numéro de candidat, `i` (garder comme livre inconnu), `c` (corriger en « Titre - Auteur ») ou `p` (passer). Toutes les lectures arrivent « à trier », sans avis. La commande se relance sans risque : les lignes déjà importées sont sautées, les lignes passées ou dont une source n'a pas répondu sont reprises. Compter une vingtaine de minutes pour 450 livres (Apple : 20 appels par minute).
+L'import demande le code du compte (ou l'URL `/c/<code>`) sans l'afficher, ou le lit dans `CODE_COMPTE`. Une ligne par livre : nom de fichier, « Titre - Auteur » ou titre seul. Chaque livre trouvé à coup sûr est importé aussitôt ; à la fin, chaque ligne douteuse ou introuvable se règle par un numéro de candidat, `i` (garder comme livre inconnu), `c` (corriger en « Titre - Auteur ») ou `p` (passer). Les livres arrivent dans Ma liseuse, pas dans Déjà lus. La commande se relance sans risque : les lignes déjà importées sont sautées, les lignes passées ou dont une source n'a pas répondu sont reprises. Compter une vingtaine de minutes pour 450 livres (Apple : 20 appels par minute).
 
 Variables : `SESSION_SECRET` (obligatoire), `DATA_DIR` (défaut `./donnees`, ignoré par Git), `APP_URL` (base des liens affichés par `compte`), `GOOGLE_BOOKS_KEY` (facultative : sans elle, la recherche se passe de Google Books), `CLAUDE_CODE_OAUTH_TOKEN` (facultatif : le jeton de l'abonnement Claude, créé par `claude setup-token`, pour Haiku par `claude -p` ; sans lui, les livres gardent le classement de secours et le résumé d'origine), `COLLECTE_HEURE` (heure de Paris de la collecte nocturne, défaut `03:30`), `HUB_PING_TOKEN` (facultatif : le jeton de ping du Hub, prévenu de chaque collecte nocturne ; `HUB_URL` pour une autre adresse), `PORT`, `HOST`, `COOKIE_SECURE=false` en local seulement.
 
@@ -49,7 +49,7 @@ serveur/   Node + Hono + node:sqlite
   index.mjs      point d'entrée du serveur
   sauvegarde.mjs snapshot cohérent de la base (VACUUM INTO), lancé par deploy/backup.sh
   config.mjs     seul lecteur de process.env : lireConfig() pour les points d'entrée (index, compte, collecte-commande), URL_PRODUCTION
-  paris.mjs      heure et jour de Paris (aParis, jourDe), pour le tirage, le tri et la collecte nocturne
+  paris.mjs      heure et jour de Paris (aParis, jourDe), pour le tirage et la collecte nocturne
   app.mjs        creerApp(options) : fabrique l'app, sans entrée-sortie à l'import
   base.mjs       ouverture SQLite et schéma (CREATE TABLE IF NOT EXISTS)
   comptes.mjs    comptes à code secret (la base ne garde que le sha256)
@@ -68,7 +68,8 @@ serveur/   Node + Hono + node:sqlite
   envies.mjs     Ma liste : les envies d'un compte et leur statut
   etat-compte.mjs  état d'un livre pour le compte connecté, joint à chaque livre renvoyé
   routes-liste.mjs  /api/liste
-  lectures.mjs   Déjà lus : les lectures d'un compte (avis, petit mot, « à trier »)
+  lectures.mjs   Déjà lus : les lectures d'un compte (avis, petit mot)
+  liseuse.mjs, routes-liseuse.mjs  /api/liseuse : les livres téléchargés, pas lus
   routes-lus.mjs /api/lus
   reserve.mjs    réserve des suggestions, et les candidats d'un compte (exclusions)
   collecte.mjs   collecte de la réserve par familles de requêtes, par tranches
@@ -83,7 +84,7 @@ serveur/   Node + Hono + node:sqlite
   routes-suggestions.mjs  /api/suggestions
 
   noms-de-fichiers.mjs  décodage des noms de fichiers Kindle (titre, auteur, série, tome)
-  import.mjs     import d'une ligne : recherche, confiance, livre inconnu, lecture « à trier »
+  import.mjs     import d'une ligne : recherche, confiance, livre inconnu, liseuse
   routes-import.mjs  /api/import (appelées par la commande d'import)
   mes-auteurs.mjs, routes-mes-auteurs.mjs  /api/mes-auteurs : la page à remplir une fois
   enregistrements/  vraies réponses des sources, rejouées par les tests
@@ -136,24 +137,22 @@ La fiche (`GET /api/livres/:id`) porte `resume` (réécrit, sinon d'origine), `r
 
 Côté HTTP : `GET /api/chercher?q=…` (les livres de sa bibliothèque qui correspondent, inconnus compris, sortent en tête : `deSaBibliotheque`), `?titre=…&auteur=…`, `?auteur=…` ; `GET /api/livres/:id` ; `GET /api/livres/:id/couverture` (téléchargée une fois et gardée en base, sinon dessinée).
 
-Chaque livre renvoyé (recherche, fiche, Ma liste, Déjà lus) porte `etat`, l'état du compte connecté : `{ liste: { statut, ajoute_le } | null, lu: { avis, mot, ajoute_le, a_trier } | null, reaction: "tente" | "pas-pour-moi" | null }`. `avecEtat(db, compteId, livres)` (serveur/etat-compte.mjs) le calcule pour une liste de livres en une requête ; une nouvelle notion du compte s'y ajoute comme une clé de plus. Côté front, `texteEtat(etat)` (app/etat.js) le dit en mots (« Déjà lu ✓ · ❤️ », « Dans ma liste · trouvé »).
+Chaque livre renvoyé (recherche, fiche, Ma liste, Déjà lus) porte `etat`, l'état du compte connecté : `{ liste: { statut, ajoute_le } | null, lu: { avis, mot, ajoute_le } | null, liseuse: true | false, reaction: "tente" | "pas-pour-moi" | null }`. `avecEtat(db, compteId, livres)` (serveur/etat-compte.mjs) le calcule pour une liste de livres en une requête ; une nouvelle notion du compte s'y ajoute comme une clé de plus. Côté front, `texteEtat(etat)` (app/etat.js) le dit en mots (« Déjà lu ✓ · ❤️ », « Dans ma liste · trouvé »).
 
 Ma liste : `GET /api/liste` (rangée par statut, « à chercher » d'abord, puis du plus récent au plus ancien) ; `PUT /api/liste/:id` ajoute le livre « à chercher » sans toucher au statut s'il y est déjà, ou change son statut avec `{ "statut": "a-chercher" | "trouve" | "telecharge" | "introuvable" }` ; `DELETE /api/liste/:id` le retire. PUT et DELETE rendent `{ id, etat }`.
 
-Déjà lus : une lecture a un avis (`aime`, `bof` ou `null` pour non noté), un petit mot, une date d'ajout et l'indicateur `a_trier` (lecture importée pas encore vue sur l'écran de tri).
+Le front a trois onglets : À découvrir, Chercher et Mes livres, qui réunit trois rayons (`#liste`, `#lus`, `#liseuse`, app/app.js).
+
+Déjà lus : une lecture a un avis (`aime`, `bof` ou `null` pour non noté), un petit mot et une date d'ajout.
 - `GET /api/lus?q=…` : les lectures, de la plus récente à la plus ancienne (date d'ajout) ; `q` filtre sur titre, auteur et série, sans accents ni majuscules.
-- `PUT /api/lus/:id` sans corps : « Je l'ai lu ». La lecture est créée sans doublon, le livre quitte Ma liste, et une lecture à trier devient triée. Avec `{ avis }` et/ou `{ mot }`, règle la lecture (créée au besoin) : `avis: null` retire l'avis, un mot vide l'efface, une clé absente n'est pas touchée. Un avis trie la lecture ; le mot seul, non.
+- `PUT /api/lus/:id` sans corps : « Je l'ai lu ». La lecture est créée sans doublon, et le livre quitte Ma liste et la liseuse. Avec `{ avis }` et/ou `{ mot }`, règle la lecture (créée au besoin) : `avis: null` retire l'avis, un mot vide l'efface, une clé absente n'est pas touchée.
 - `DELETE /api/lus/:id` supprime la lecture ; `POST /api/lus/:id/pas-encore-lu` la retire et remet le livre dans Ma liste « téléchargé » (404 si le livre n'est pas lu).
 
-Côté serveur (serveur/lectures.mjs), pour l'import et l'écran de tri : `ajouterLecture(db, compteId, livreId, { quand, aTrier })` crée une lecture si elle n'existe pas, sans toucher Ma liste ni une lecture existante, et rend vrai si elle l'a créée ; `noterLecture`, `pasEncoreLu`, `marquerLu`, `supprimerLecture` et `enTransaction` (SAVEPOINT, s'imbrique) font le reste.
+Ma liseuse (serveur/liseuse.mjs, app/liseuse.js) : les livres téléchargés que l'import a trouvés sur la liseuse. Ils ne sont pas lus : ils ne pèsent pas dans le profil et ne sont pas suggérés, mais chaque livre dit « Déjà sur ta liseuse ».
+- `GET /api/liseuse` : les livres, par auteur puis dans l'ordre des tomes ; l'écran les replie par auteur.
+- `DELETE /api/liseuse/:id` : « Plus sur ma liseuse ». « Je l'ai lu » retire aussi le livre de la liseuse. Ajouté à Ma liste, un livre de la liseuse y arrive « téléchargé ».
 
-Écran de tri (serveur/tri.mjs, app/tri.js) : les lectures `a_trier`, un livre à la fois.
-- `GET /api/tri` : `{ reste, ouvrir, livres }`. Les livres d'un même auteur se suivent, chaque série dans l'ordre des tomes ; les livres « passés » viennent après, du plus anciennement passé au plus récent. `ouvrir` dit si l'écran s'ouvre tout seul : il reste des livres et le compte n'a pas dit « J'arrête pour aujourd'hui » ce jour-là (heure de Paris).
-- `POST /api/tri/:id/passer` : le livre reste à trier, en fin de file (table `tri_passes`) ; `{ reste }`, 404 s'il n'est pas à trier.
-- `POST /api/tri/pause` : « J'arrête pour aujourd'hui » (table `tri_pauses`).
-- ❤️ et 😐 passent par `PUT /api/lus/:id { avis }`, 📥 par `POST /api/lus/:id/pas-encore-lu`.
-
-Le compteur « Encore N livres à trier » en haut de Déjà lus rouvre l'écran.
+Une base d'avant la liseuse est convertie à l'ouverture (`migrerLeTri`, serveur/base.mjs) : ses lectures « à trier », sans avis ni petit mot, passent sur la liseuse.
 
 ### À découvrir : réserve, score, tirage
 
@@ -170,11 +169,11 @@ La **collecte nocturne** (`app.collecteNocturne.passer()`, serveur/collecte-noct
 
 Dans la réserve, l'année d'un livre est celle de sa première parution : un tome ne peut pas être paru après le tome suivant de sa série (les rééditions numériques d'Apple ne passent pas pour des nouveautés). Une **nouveauté** a paru dans les 18 derniers mois : la date de première parution est la plus ancienne de toutes les éditions, au jour près quand Apple ou Google la donnent (`infos.date`), au 1er janvier pour une année seule. Un livre connu par une édition de poche (Points, 10/18, Charleston poche, J’ai lu…) n’est une nouveauté que si une édition grand format le confirme.
 
-Le **profil** (`profilDuCompte`, serveur/profil.mjs) vient des lectures : un auteur gagne 1 par livre aimé, 0,4 par livre non noté ou à trier, perd 0,75 par « bof » ; « Ça me tente » ajoute 0,6, « Pas pour moi » retire 0,3 (l'affinité est `tanh` de cette somme). Les sous-genres sont répartis de la même façon. Les auteurs proches partagent une collection (ou un éditeur) avec un livre aimé.
+Le **profil** (`profilDuCompte`, serveur/profil.mjs) vient des lectures : un auteur gagne 1 par livre aimé, 0,4 par livre non noté (la liseuse ne compte pas), perd 0,75 par « bof » ; « Ça me tente » ajoute 0,6, « Pas pour moi » retire 0,3 (l'affinité est `tanh` de cette somme). Les sous-genres sont répartis de la même façon. Les auteurs proches partagent une collection (ou un éditeur) avec un livre aimé.
 
 Le **score** (serveur/score.mjs) somme les critères de `CRITERES` (tome suivant 0,30, auteur 0,25, proche 0,15, sous-genre 0,15, nouveauté 0,07, chats 0,05, popularité 0,03). La raison vient du critère qui pèse le plus et qui a quelque chose à dire. Un critère : `{ nom, poids, valeur(livre, profil, ctx), raison(livre, detail, ctx), plafond? }` ; `plafond` limite le nombre de livres que ce critère domine dans une série de 3.
 
-Le **tirage** (serveur/tirage.mjs) enregistre chaque suggestion (`suggestions` : compte, jour de Paris, rang, livre, critère, raison). Exclus : livres lus, dans Ma liste, écartés par « Pas pour moi », inconnus (sans autre édition que celle du nom de fichier, `SQL_LIVRE_CONNU`), simples noms de série (« Une enquête du commissaire Dupin », `detecteurDeSeries` dans serveur/series.mjs), livres classés jeunesse. Les lectures jeunesse ne comptent pas non plus dans le profil, les tomes suivants et les auteurs collectés (`SQL_LIVRES_JEUNESSE`, serveur/classements.mjs) ; ces livres restent dans Chercher. Dans une série : un auteur une seule fois, les sous-genres alternent selon les proportions du profil ; une place sur dix (sur toutes les suggestions du compte) va à un auteur jamais lu, présenté par la raison de son critère dominant (« Une découverte » si aucun critère n’a rien à dire). Un livre suggéré ces 30 derniers jours passe après les autres.
+Le **tirage** (serveur/tirage.mjs) enregistre chaque suggestion (`suggestions` : compte, jour de Paris, rang, livre, critère, raison). Exclus : livres lus, sur la liseuse, dans Ma liste, écartés par « Pas pour moi », inconnus (sans autre édition que celle du nom de fichier, `SQL_LIVRE_CONNU`), simples noms de série (« Une enquête du commissaire Dupin », `detecteurDeSeries` dans serveur/series.mjs), livres classés jeunesse. Les lectures jeunesse ne comptent pas non plus dans le profil, les tomes suivants et les auteurs collectés (`SQL_LIVRES_JEUNESSE`, serveur/classements.mjs) ; ces livres restent dans Chercher. Dans une série : un auteur une seule fois, les sous-genres alternent selon les proportions du profil ; une place sur dix (sur toutes les suggestions du compte) va à un auteur jamais lu, présenté par la raison de son critère dominant (« Une découverte » si aucun critère n’a rien à dire). Un livre suggéré ces 30 derniers jours passe après les autres.
 
 Côté HTTP : `GET /api/suggestions` (les 3 du jour, tirées au premier appel ; un livre écarté en disparaît), `POST /api/suggestions/encore` (3 de plus), `PUT /api/suggestions/:id/reaction` avec `{ "reaction": "tente" | "pas-pour-moi" }`. Chaque suggestion porte `raison`, `critere`, `rang`, `resume` (court) et `etat`, qui a gagné la clé `reaction`.
 
@@ -183,15 +182,15 @@ Côté HTTP : `GET /api/suggestions` (les 3 du jour, tirées au premier appel ; 
 La commande `npm run import` n'appelle que trois routes, qui sont son seam de test :
 - `POST /api/import/decoder { lignes }` : titre, auteur, série et tome de chaque ligne (`serveur/noms-de-fichiers.mjs`), avec `importe` (id du livre si la ligne est déjà importée par ce compte). Sur une liste, les graphies d'un auteur et d'une série sont harmonisées.
 - `POST /api/import/chercher { titre, auteur, serie, tome }` : `{ confiance, livre, candidats, erreurs }`. `confiance` vaut `sure` (un seul livre de même titre et auteur, de même tome s'il en a un), `douteuse`, `introuvable` (aucune source ne le connaît) ou `indisponible` (rien trouvé et une source n'a pas répondu, quota Google compris : à retenter).
-- `PUT /api/import/lecture { ligne, livreId?, titre, auteur, serie, tome }` : lecture « à trier » sur le livre choisi, ou, sans `livreId`, sur un **livre inconnu** fait du nom de fichier. Une ligne déjà importée par le compte n'est pas refaite (table `imports`).
+- `PUT /api/import/livre { ligne, livreId?, titre, auteur, serie, tome }` : pose sur la liseuse le livre choisi, ou, sans `livreId`, un **livre inconnu** fait du nom de fichier. Une ligne déjà importée par le compte n'est pas refaite (table `imports`).
 
 Le nom de fichier devient une édition de `source = 'fichier'` (titre, auteur, série et tome du nom ; `ref` = la ligne). `composerLivre` ne s'en sert qu'en dernier recours : titre et auteur d'un livre inconnu, série et tome quand aucune source n'en donne. Un livre **inconnu** n'a que des éditions « fichier » : `estConnu(db, id)` et la condition SQL `SQL_LIVRE_CONNU` (serveur/livres.mjs) le disent, et la fiche porte `connu`. Les suggestions écartent les livres inconnus (`candidatsDuCompte`, serveur/reserve.mjs). Si une source trouve plus tard le même titre et auteur, il rejoint le même livre (même clé) et devient connu.
 
-**Nouvel essai des livres sans source** (`essayerSansSource`, serveur/nouvel-essai.mjs) : après chaque collecte nocturne et son ping au Hub, 5 livres inconnus (avec un auteur, et dans les lectures ou la liste d'un compte) sont recherchés comme à l'import, à tour de rôle (table `essais` : date du dernier essai). Seul un résultat `sure` est rattaché, par `rattacherSource` (serveur/livres.mjs) : le livre garde son id et prend la clé de la source ; si le catalogue a déjà un livre pour elle, l'inconnu y est fusionné, avec lectures, avis, petits mots, liste et lignes d'import de tous les comptes. Une table qui pointe vers `livres` doit figurer dans `TABLES_DU_LIVRE` (un test le vérifie). Une source en panne arrête les essais de la nuit ; si la collecte s'est arrêtée, ils sont sautés. Leur échec n'est que noté au journal.
+**Nouvel essai des livres sans source** (`essayerSansSource`, serveur/nouvel-essai.mjs) : après chaque collecte nocturne et son ping au Hub, 5 livres inconnus (avec un auteur, et dans les lectures, la liste ou la liseuse d'un compte) sont recherchés comme à l'import, à tour de rôle (table `essais` : date du dernier essai). Seul un résultat `sure` est rattaché, par `rattacherSource` (serveur/livres.mjs) : le livre garde son id et prend la clé de la source ; si le catalogue a déjà un livre pour elle, l'inconnu y est fusionné, avec lectures, avis, petits mots, liste et lignes d'import de tous les comptes. Une table qui pointe vers `livres` doit figurer dans `TABLES_DU_LIVRE` (un test le vérifie). Une source en panne arrête les essais de la nuit ; si la collecte s'est arrêtée, ils sont sautés. Leur échec n'est que noté au journal.
 
 Séries : `livres.serie` et `livres.tome` viennent des sources d'abord (série BnF, puis titre Apple ou Google « Hamish Macbeth 15 - … », « … (Série - tome 3) »), du nom de fichier sinon. Une série est `cleSerie(nom, auteur)` (serveur/catalogue/texte.mjs) : le nom normalisé sans articles ni habillage (« enquête », « thriller », « série », « tome »…) et `cleAuteur(auteur)`. « Une enquête du commissaire Dupin » (BnF) et « Commissaire Dupin » (fichier), ou « Agatha Raisin enquête » (Apple) et « Agatha Raisin » (fichier), sont donc la même série. Le nom affiché vient de la première mention ; le tome, de la première mention de la même série qui en donne un (un nom de fichier complète le tome que la BnF tait).
 
-Le **tome suivant** (serveur/series.mjs, `tomesSuivants(db, compteId)`, calculé une fois par tirage) : pour chaque série où le compte a lu un tome numéroté, le plus petit tome connu des sources, ni lu, ni dans Ma liste, ni écarté, au-dessus du plus haut tome lu. Si les deux derniers tomes lus (dans l'ordre des tomes) sont « Bof », la série ne propose plus rien ; une série dont aucune source ne numérote les tomes non plus. Critère `tome-suivant` : 0,30, `plafond: 1`, raison « Tome 12 de Hamish Macbeth », « Tome 28 des Enquêtes en Bretagne ».
+Le **tome suivant** (serveur/series.mjs, `tomesSuivants(db, compteId)`, calculé une fois par tirage) : pour chaque série où le compte a lu un tome numéroté, le plus petit tome connu des sources, ni lu, ni sur la liseuse, ni dans Ma liste, ni écarté, au-dessus du plus haut tome lu. Si les deux derniers tomes lus (dans l'ordre des tomes) sont « Bof », la série ne propose plus rien ; une série dont aucune source ne numérote les tomes non plus. Critère `tome-suivant` : 0,30, `plafond: 1`, raison « Tome 12 de Hamish Macbeth », « Tome 28 des Enquêtes en Bretagne ».
 
 Google Books : le catalogue compte ses appels sur 24 h glissantes (`quotaGoogle`, 1 000 par défaut) ; au-delà, Google est sauté et noté dans `erreurs`.
 
@@ -210,7 +209,7 @@ Les livres préparés et les couvertures ne sont jamais dans le dépôt : `<DATA
 - Couvertures (`/api/livres/:id/couverture`) : le cache d'abord, gardé d'une version à l'autre.
 - Un 401 efface les données gardées.
 
-Côté front, `api()` (app/etat.js) signale à `hors-ligne.js` si le réseau a répondu. Tant qu'il manque, `<html data-hors-ligne>` est posé et un bandeau s'affiche. **Tout élément qui écrit sur le serveur porte `data-action`** : un bouton, un lien, ou un formulaire (avec son bouton d'envoi). Hors connexion, il est grisé, et un toucher affiche un message doux au lieu de lancer l'action. Un nouvel écran (tri, suggestions) n'a qu'à marquer ses boutons. `direDoucement(message)` affiche une bulle passagère. L'événement `reseau` (`detail.enLigne`) permet de recharger un écran au retour de la connexion. `annoncerEtat` relit la fiche du livre, pour que sa copie hors connexion porte le nouvel état.
+Côté front, `api()` (app/etat.js) signale à `hors-ligne.js` si le réseau a répondu. Tant qu'il manque, `<html data-hors-ligne>` est posé et un bandeau s'affiche. **Tout élément qui écrit sur le serveur porte `data-action`** : un bouton, un lien, ou un formulaire (avec son bouton d'envoi). Hors connexion, il est grisé, et un toucher affiche un message doux au lieu de lancer l'action. Un nouvel écran n'a qu'à marquer ses boutons. `direDoucement(message)` affiche une bulle passagère. L'événement `reseau` (`detail.enLigne`) permet de recharger un écran au retour de la connexion. `annoncerEtat` relit la fiche du livre, pour que sa copie hors connexion porte le nouvel état.
 
 ### Tests
 

@@ -1,16 +1,17 @@
-// Import des lectures d'un compte depuis des noms de fichiers. Chaque ligne
+// Import de la liseuse d'un compte depuis des noms de fichiers. Chaque ligne
 // importée est notée (table `imports`), ce qui rend l'import idempotent et
 // permet de reprendre là où il s'est arrêté.
 import { jetons, titrePrincipal, titreCorrespond, cleLivre } from './catalogue/texte.mjs';
 import { rangerLivres, livreParId } from './livres.mjs';
-import { ajouterLecture, enTransaction } from './lectures.mjs';
+import { enTransaction } from './lectures.mjs';
+import { poserSurLaLiseuse } from './liseuse.mjs';
 
 /**
  * Importe une ligne pour le compte : le livre choisi (`livreId`), ou à défaut
  * un livre inconnu fait de ce que dit le nom de fichier. Le livre reçoit une
  * édition « fichier » (titre, auteur, série et tome du nom de fichier), et le
- * compte une lecture « à trier », sans avis. Une ligne déjà importée n'est pas
- * refaite. Rend { id, nouvelle }, ou null si `livreId` n'existe pas.
+ * compte le retrouve dans Ma liseuse, sauf s'il l'a déjà lu. Une ligne déjà
+ * importée n'est pas refaite. Rend { id, nouvelle }, ou null si `livreId` n'existe pas.
  */
 export function importerLigne(db, compteId, { ligne, livreId, titre, auteur, serie, tome }, maintenant) {
   const quand = maintenant().toISOString();
@@ -21,7 +22,7 @@ export function importerLigne(db, compteId, { ligne, livreId, titre, auteur, ser
     if (livreId && !choisi) return null;
     const edition = { source: 'fichier', ref: ligne, titre, auteur, serie, tome, infos: {} };
     const [livre] = rangerLivres(db, [{ cle: choisi?.cle ?? cleLivre(titre, auteur), editions: [edition] }], maintenant);
-    ajouterLecture(db, compteId, livre.id, { quand, aTrier: true });
+    poserSurLaLiseuse(db, compteId, livre.id, quand);
     db.prepare('INSERT INTO imports (compte_id, ligne, livre_id, importe_le) VALUES (?, ?, ?, ?)').run(compteId, ligne, livre.id, quand);
     return { id: livre.id, nouvelle: true };
   });

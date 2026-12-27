@@ -1,5 +1,5 @@
 // Import depuis les noms de fichiers Kindle : décodage, recherche avec une
-// confiance, lectures « à trier », livres inconnus, idempotence et reprise.
+// confiance, livres posés sur la liseuse, livres inconnus, idempotence et reprise.
 // Les noms de fichiers sont une douzaine de titres publics, jamais la liste
 // entière ; les sources sont rejouées depuis de vraies réponses enregistrées.
 import { test } from 'node:test';
@@ -159,7 +159,7 @@ test('un titre sans ses accents, que la requête précise de Google rate, est re
   assert.equal(corps.livre.auteur, 'Lisa Regan');
 });
 
-test('l’import crée des lectures « à trier » sans avis, garde les livres inconnus et ne fait jamais de doublon', async () => {
+test('l’import pose les livres sur la liseuse sans les dire lus, garde les livres inconnus et ne fait jamais de doublon', async () => {
   const { b, lili, decoder, appeler } = await bancImport({ enregistrements: ['import-fichiers'] });
   const lignes = [
     'Commissaire Dupin T11 _ Les fantomes du Finistere - Jean-Luc Bannalec.mobi',
@@ -168,12 +168,12 @@ test('l’import crée des lectures « à trier » sans avis, garde les livres i
   ];
   const [dupin, death, regan] = await decoder(lignes);
   const trouve = async (l) => (await appeler('POST', '/api/import/chercher', l)).corps.livre;
-  const importer = (corps) => appeler('PUT', '/api/import/lecture', corps);
+  const importer = (corps) => appeler('PUT', '/api/import/livre', corps);
 
   const r1 = await importer({ ...dupin, livreId: (await trouve(dupin)).id });
   assert.equal(r1.statut, 200);
   assert.equal(r1.corps.nouvelle, true);
-  assert.deepEqual(r1.corps.livre.etat.lu, { avis: null, mot: null, ajoute_le: '2026-12-12T09:00:00.000Z', a_trier: true });
+  assert.deepEqual([r1.corps.livre.etat.liseuse, r1.corps.livre.etat.lu], [true, null]);
   const r2 = await importer({ ...death, livreId: (await trouve(death)).id });
   // Livre introuvable : gardé comme livre inconnu, avec ce que dit son nom de fichier.
   const r3 = await importer(regan);
@@ -203,8 +203,9 @@ test('l’import crée des lectures « à trier » sans avis, garde les livres i
   assert.equal(encore.corps.nouvelle, false);
   assert.equal(encore.corps.livre.etat.lu.avis, 'aime');
   assert.equal((await importer(regan)).corps.livre.id, r3.corps.livre.id);
-  const { livres } = (await appeler('GET', '/api/lus')).corps;
-  assert.equal(livres.length, 3);
+  assert.deepEqual((await appeler('GET', '/api/lus')).corps.livres.map((l) => l.id), [r1.corps.livre.id]);
+  const surLiseuse = (await appeler('GET', '/api/liseuse')).corps.livres.map((l) => l.id);
+  assert.deepEqual(new Set(surLiseuse), new Set([r2.corps.livre.id, r3.corps.livre.id]), 'un livre lu n’y revient pas');
   assert.deepEqual(
     (await decoder(lignes)).map((l) => l.importe),
     [r1.corps.livre.id, r2.corps.livre.id, r3.corps.livre.id],

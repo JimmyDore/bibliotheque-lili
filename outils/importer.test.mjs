@@ -22,15 +22,15 @@ async function bancCommande() {
   const lili = b.creerCompte('Lili');
   // La commande parle HTTP ; ici, à l'app en mémoire.
   const fetch = (url, init) => b.app.request(url, init);
-  const lus = async () => {
+  const liseuse = async () => {
     const cookie = await b.connecter(lili.code);
-    return (await (await b.requete('/api/lus', { cookie, accept: 'application/json' })).json()).livres;
+    return (await (await b.requete('/api/liseuse', { cookie, accept: 'application/json' })).json()).livres;
   };
-  return { b, lili, fetch, lus };
+  return { b, lili, fetch, liseuse };
 }
 
-test('la commande importe tout « à trier », fait choisir les lignes douteuses et reprend sans doublon', async () => {
-  const { lili, fetch, lus } = await bancCommande();
+test('la commande importe tout sur la liseuse, fait choisir les lignes douteuses et reprend sans doublon', async () => {
+  const { lili, fetch, liseuse } = await bancCommande();
   const questions = [];
   // Jimmy : il choisit le bon candidat, garde l'introuvable comme inconnu, corrige la coquille.
   const decider = async (livre, resultat) => {
@@ -46,40 +46,40 @@ test('la commande importe tout « à trier », fait choisir les lignes douteuses
     [LIGNES[3], 'introuvable'],
   ]);
   assert.deepEqual(bilan, { importes: 4, inconnus: 1, aRetenter: [LIGNES[4]], passes: [], dejaFaits: 0 });
-  const livres = await lus();
+  const livres = await liseuse();
   assert.deepEqual(
     livres.map((l) => l.titre).sort(),
     ["D'autres printemps", 'La tombe de sa mere', 'Les fantômes du Finistère', 'Meurtres à la brasserie celtique'],
   );
-  assert.ok(livres.every((l) => l.etat.lu.a_trier && l.etat.lu.avis === null));
+  assert.ok(livres.every((l) => l.etat.lu === null));
 
   // Relance : rien n'est redemandé ni recréé ; seule la ligne en attente est retentée.
   const relance = await importer({ base: BASE, code: lili.code, lignes: LIGNES, fetch, decider: () => assert.fail('aucune question'), journal: () => {} });
   assert.deepEqual(relance, { importes: 0, inconnus: 0, aRetenter: [LIGNES[4]], passes: [], dejaFaits: 4 });
-  assert.equal((await lus()).length, 4);
+  assert.equal((await liseuse()).length, 4);
 });
 
 test('une ligne passée en revue reste pour la prochaine fois', async () => {
-  const { lili, fetch, lus } = await bancCommande();
+  const { lili, fetch, liseuse } = await bancCommande();
   const lignes = LIGNES.slice(0, 3);
   const bilan = await importer({ base: BASE, code: lili.code, lignes, fetch, decider: async () => null, journal: () => {} });
   assert.deepEqual(bilan, { importes: 1, inconnus: 0, aRetenter: [], passes: [lignes[1], lignes[2]], dejaFaits: 0 });
-  assert.equal((await lus()).length, 1);
+  assert.equal((await liseuse()).length, 1);
 });
 
 test('sans revue, une ligne douteuse ou introuvable est importée comme livre inconnu, jamais abandonnée', async () => {
-  const { lili, fetch, lus } = await bancCommande();
+  const { lili, fetch, liseuse } = await bancCommande();
   const lignes = LIGNES.slice(0, 3);
   const bilan = await importer({ base: BASE, code: lili.code, lignes, fetch, journal: () => {} });
   assert.deepEqual(bilan, { importes: 3, inconnus: 2, aRetenter: [], passes: [], dejaFaits: 0 });
-  const livres = await lus();
+  const livres = await liseuse();
   assert.deepEqual(livres.map((l) => l.titre).sort(), ["D'autres printemps", 'La tombe de sa mere', 'Les fantômes du Finistère']);
-  assert.ok(livres.every((l) => l.etat.lu.a_trier));
+  assert.ok(livres.every((l) => l.etat.lu === null));
 
   // Relance : rien n'est recréé.
   const relance = await importer({ base: BASE, code: lili.code, lignes, fetch, journal: () => {} });
   assert.deepEqual(relance, { importes: 0, inconnus: 0, aRetenter: [], passes: [], dejaFaits: 3 });
-  assert.equal((await lus()).length, 3);
+  assert.equal((await liseuse()).length, 3);
 });
 
 test('un mauvais code est refusé avant tout import', async () => {
@@ -114,7 +114,7 @@ test('une coupure réseau ou un serveur qui redémarre : la requête est refaite
 });
 
 test('avec --garder-introuvables, seules les lignes douteuses sont demandées', async () => {
-  const { lili, fetch, lus } = await bancCommande();
+  const { lili, fetch, liseuse } = await bancCommande();
   const demandees = [];
   const decider = garderIntrouvables(async (livre, resultat) => {
     demandees.push(resultat.confiance);
@@ -123,5 +123,5 @@ test('avec --garder-introuvables, seules les lignes douteuses sont demandées', 
   const bilan = await importer({ base: BASE, code: lili.code, lignes: LIGNES, fetch, decider, journal: () => {} });
   assert.deepEqual(demandees, ['douteuse']);
   assert.deepEqual([bilan.importes, bilan.inconnus], [4, 2]);
-  assert.equal((await lus()).length, 4);
+  assert.equal((await liseuse()).length, 4);
 });

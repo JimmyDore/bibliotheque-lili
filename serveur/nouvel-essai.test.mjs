@@ -44,9 +44,10 @@ async function bancEssais({ fetch, app = {} } = {}) {
     b,
     lili,
     appeler,
-    importer: async (livre, cookie) => (await appeler('PUT', '/api/import/lecture', livre, cookie)).corps.livre.id,
-    inconnu: (titre, auteur = 'Anne Auteur') => appeler('PUT', '/api/import/lecture', { ligne: `${titre} - ${auteur}.mobi`, titre, auteur }),
+    importer: async (livre, cookie) => (await appeler('PUT', '/api/import/livre', livre, cookie)).corps.livre.id,
+    inconnu: (titre, auteur = 'Anne Auteur') => appeler('PUT', '/api/import/livre', { ligne: `${titre} - ${auteur}.mobi`, titre, auteur }),
     fiche: async (id) => (await appeler('GET', `/api/livres/${id}`)).corps,
+    liseuse: async (cookie) => (await appeler('GET', '/api/liseuse', undefined, cookie)).corps.livres,
     lus: async (cookie) => (await appeler('GET', '/api/lus', undefined, cookie)).corps.livres,
     nuit: () => {
       b.regler(`2026-12-${jour++}T02:30:00Z`);
@@ -102,19 +103,18 @@ test('si la source a déjà son propre livre, les deux n’en font plus qu’un,
   n.b.avancer(1000);
   await n.appeler('PUT', `/api/lus/${inconnu}`, { avis: 'aime', mot: 'Très bien' });
   assert.equal(await n.importer(ligne, paul.cookie), inconnu);
-  await n.appeler('POST', `/api/tri/${inconnu}/passer`, undefined, paul.cookie);
 
   assert.deepEqual((await n.nuit()).essais, { essayes: 1, retrouves: 1 });
   assert.equal((await n.appeler('GET', `/api/livres/${inconnu}`)).statut, 404);
   const [lu, ...autres] = await n.lus();
   assert.deepEqual(autres, []);
   assert.equal(lu.id, connu);
-  assert.deepEqual([lu.etat.lu.avis, lu.etat.lu.a_trier], ['aime', false]);
+  assert.deepEqual([lu.etat.lu.avis, lu.etat.liseuse], ['aime', false]);
   assert.match(lu.etat.lu.mot, /À Venise/);
   assert.match(lu.etat.lu.mot, /Très bien/);
   assert.deepEqual([lu.serie, lu.tome], ['Brunetti', 8], 'la série du nom de fichier suit');
-  const [dePaul] = await n.lus(paul.cookie);
-  assert.deepEqual([dePaul.id, dePaul.etat.lu.a_trier, dePaul.etat.lu.avis], [connu, true, null]);
+  assert.deepEqual((await n.liseuse(paul.cookie)).map((l) => [l.id, l.etat.lu]), [[connu, null]]);
+  assert.deepEqual(await n.liseuse(), []);
   for (const cookie of [n.lili.cookie, paul.cookie]) {
     const { corps } = await n.appeler('POST', '/api/import/decoder', { lignes: [ligne.ligne] }, cookie);
     assert.equal(corps.livres[0].importe, connu);
@@ -128,7 +128,7 @@ test('la fusion garde aussi Ma liste, avec le statut le plus récent', async () 
   const connu = (await n.appeler('GET', '/api/chercher?q=paola')).corps.livres.find((l) => l.id !== corps.livre.id).id;
   await n.appeler('PUT', `/api/liste/${connu}`, {});
   n.b.avancer(1000);
-  await n.appeler('POST', `/api/lus/${corps.livre.id}/pas-encore-lu`);
+  await n.appeler('PUT', `/api/liste/${corps.livre.id}`, {}); // sur la liseuse : « téléchargé »
   await n.nuit();
   const { livres } = (await n.appeler('GET', '/api/liste')).corps;
   assert.deepEqual(livres.map((l) => [l.id, l.etat.liste.statut]), [[connu, 'telecharge']]);
@@ -161,7 +161,7 @@ test('cinq livres par nuit, à tour de rôle ; sans auteur ou sans lectrice, un 
   for (const t of titres) await n.inconnu(t);
   await n.inconnu('Sans auteur', '');
   const retire = (await n.inconnu('Retiré')).corps.livre.id;
-  await n.appeler('DELETE', `/api/lus/${retire}`);
+  await n.appeler('DELETE', `/api/liseuse/${retire}`);
 
   assert.deepEqual((await n.nuit()).essais, { essayes: 5, retrouves: 0 });
   assert.deepEqual(catalogue.demandes, titres.slice(0, 5));
