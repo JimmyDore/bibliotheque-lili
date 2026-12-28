@@ -5,6 +5,7 @@
 // lectures part d'une amorce d'auteurs. Les livres jeunesse n'y comptent pas.
 import { cleAuteur, normaliser } from './catalogue/texte.mjs';
 import { SQL_LIVRES_JEUNESSE } from './classements.mjs';
+import { generaliste } from './editeurs.mjs';
 import { goutsDuCompte } from './gouts.mjs';
 
 /** Amorce d'un compte sans lectures ni amorce à lui : des auteurs connus des sources. */
@@ -31,7 +32,7 @@ export function reglerAmorce(db, compteId, auteurs) {
   for (const a of auteurs) if (a.trim()) ajouter.run(compteId, a.trim());
 }
 
-const nomsDe = (editions, champ) => [...new Set(editions.map((e) => e[champ]).filter(Boolean).map(normaliser))];
+const nomsDe = (editions, champ) => [...new Set(editions.map((e) => e[champ]).filter((nom) => nom && !generaliste(nom)).map(normaliser))];
 
 /**
  * @returns {{

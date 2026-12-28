@@ -3,7 +3,8 @@
 // les 3 suivantes dans le même classement, sans répétition.
 //
 // Règles d'une série de 3 :
-//   - pas deux livres du même auteur ;
+//   - pas deux livres du même auteur ; un auteur montré dans la semaine passe
+//     après ceux de score voisin ;
 //   - un critère à `plafond` (le tome suivant) ne domine pas plus
 //     de `plafond` livres ;
 //   - les sous-genres alternent selon les proportions du profil ;
@@ -20,6 +21,9 @@ export const PAR_SERIE = 3;
 const PLACE_CONNUE = 0; // la première de chaque série de 3
 // Un livre déjà suggéré ces derniers jours passe après les autres.
 const JOURS_SANS_REVENIR = 30;
+// Un auteur montré ces derniers jours laisse la place, à score voisin.
+const JOURS_MEME_AUTEUR = 7;
+const MALUS_MEME_AUTEUR = 0.15;
 // Poids des règles de diversité face au score (qui va de 0 à 1).
 const BONUS_ALTERNANCE = 0.08;
 const MALUS_MEME_SOUS_GENRE = 0.06;
@@ -63,16 +67,31 @@ export function tirer(db, compteId, maintenant, { n = PAR_SERIE, completer = fal
       .map((r) => r.livre_id),
   );
 
+  const auteursRecents = new Set(
+    db
+      .prepare(
+        `SELECT DISTINCT l.auteur FROM suggestions s JOIN livres l ON l.id = s.livre_id
+         WHERE s.compte_id = ? AND s.jour <= ? AND s.jour >= ?`,
+      )
+      .all(compteId, jour, decaler(jour, -JOURS_MEME_AUTEUR))
+      .map((r) => cleDAuteur(r.auteur)),
+  );
+
   const candidats = candidatsDuCompte(db, compteId)
     .filter((l) => !dejaAujourdhui.has(l.id))
     .map((l) => {
       const s = scorer(l, profil, ctx, criteres);
+      const cleAuteur = cleDAuteur(l.auteur);
       return {
         livre: l,
         ...s,
-        cleAuteur: cleDAuteur(l.auteur),
+        cleAuteur,
         inconnu: !profil.auteurConnu(l.auteur),
-        rangement: s.score + ALEA * hasard(`${compteId}|${jour}|${l.id}`) - (recents.has(l.id) ? 1 : 0),
+        rangement:
+          s.score +
+          ALEA * hasard(`${compteId}|${jour}|${l.id}`) -
+          (recents.has(l.id) ? 1 : 0) -
+          (auteursRecents.has(cleAuteur) ? MALUS_MEME_AUTEUR : 0),
       };
     })
     .sort((a, b) => b.rangement - a.rangement);

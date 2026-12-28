@@ -311,7 +311,7 @@ test('la raison affichée correspond au critère dominant', async () => {
   }
   const textes = {
     decouverte: /^Une découverte$/,
-    proche: /^Dans la veine de (M\.C\. Beaton|Donna Leon|Jean-Luc Bannalec)$/,
+    proche: /^Dans la veine (?:de |d’)(M\.C\. Beaton|Donna Leon|Jean-Luc Bannalec)$/,
     'sous-genre': /^Un (polar de nos régions|cosy mystery|thriller|polar venu d’ailleurs|feel-good)$/,
     nouveaute: /^Une nouveauté$/,
     chats: /^Avec un chat$/,

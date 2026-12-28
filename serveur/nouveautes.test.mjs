@@ -131,6 +131,23 @@ test('à genre égal, un auteur reconnu passe avant un inconnu, présenté par s
   assert.equal(bourdin?.raison, 'Une saga familiale');
 });
 
+test('un auteur reconnu ne revient pas tous les jours, et un éditeur de poche ne fait pas un auteur proche', async () => {
+  const { b, appeler, ranger, gout } = await bancGouts();
+  gout('romance', 'oui');
+  const lu = ranger('Le roman aimé', 'Agnès Aimée', { editeur: 'Pocket' });
+  await appeler('PUT', `/api/lus/${lu}`, { avis: 'aime' });
+  for (const nom of ['Danielle Steel', 'Nora Roberts', 'Nicholas Sparks', 'Jojo Moyes', 'Cecelia Ahern', 'Jenny Colgan', 'Carène Ponte', 'Emily Blaine'])
+    for (const x of 'abcd') ranger(`${nom} ${x}`, nom, { editeur: 'Pocket' });
+  const vus = [];
+  for (let j = 28; j <= 29; j++) {
+    b.regler(`2026-12-${j}T10:00:00Z`);
+    const { suggestions } = (await appeler('GET', '/api/suggestions')).corps;
+    for (const s of suggestions) assert.ok(!s.raison.startsWith('Dans la veine'), s.raison);
+    vus.push(...suggestions.map((s) => s.auteur));
+  }
+  assert.equal(new Set(vus).size, vus.length, vus.join(', '));
+});
+
 test('la collecte prend les auteurs suivis, et les auteurs reconnus des genres aimés', async () => {
   const demandes = [];
   const catalogue = { catalogueAuteur: async (a) => (demandes.push(a), { livres: [], erreurs: [] }) };

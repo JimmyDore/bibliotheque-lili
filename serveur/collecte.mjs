@@ -24,6 +24,7 @@ import { rangerLivres } from './livres.mjs';
 import { normaliser } from './catalogue/index.mjs';
 import { ajouterALaReserve } from './reserve.mjs';
 import { amorceDuCompte, cleDAuteur } from './profil.mjs';
+import { generaliste } from './editeurs.mjs';
 import { genresAimes } from './gouts.mjs';
 import { voisinsDesGenres } from './voisins.mjs';
 
@@ -55,18 +56,6 @@ export function auteursACollecter(db) {
   for (const { id } of sansLectures) for (const nom of amorceDuCompte(db, id)) compter(nom, 0, 0);
   return [...auteurs.values()].sort((a, b) => b.aimes - a.aimes || b.lus - a.lus || a.nom.localeCompare(b.nom)).map((a) => a.nom);
 }
-
-// Éditeurs et collections trop généralistes pour dire quoi que ce soit des
-// goûts d'une lectrice : ils ne donnent pas d'auteurs proches.
-const sansArticle = (nom) => normaliser(nom).replace(/^(?:(?:les?|la|l|editions?|ed)\s+)+/, '');
-const GENERALISTES = new Set(
-  [
-    'Albin Michel', 'Belfond', 'Calmann-Lévy', 'City', 'Fayard', 'Flammarion', 'Folio', 'Gallimard', 'Grasset',
-    'Hachette', 'Harlequin', "J'ai lu", 'Le Cherche midi', 'Le Livre de poche', 'Livre de poche', 'Michel Lafon',
-    'Pocket', 'Points', 'Presses de la Cité', 'Robert Laffont', 'Seuil', '10-18', '10/18', 'Actes Sud', 'Rivages',
-  ].map(sansArticle),
-);
-const generaliste = (nom) => GENERALISTES.has(sansArticle(nom));
 
 /**
  * Auteurs proches : les éditeurs et collections des livres aimés (par tous

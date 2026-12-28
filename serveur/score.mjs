@@ -76,7 +76,7 @@ export const CRITERES = [
       const proche = p.procheDe(l);
       return proche ? { valeur: proche.force, detail: proche.auteur } : 0;
     },
-    raison: (_, auteur) => `Dans la veine de ${auteur}`,
+    raison: (_, auteur) => `Dans la veine ${/^[aeiouyhàâéèêëîïôö]/i.test(auteur) ? 'd’' : 'de '}${auteur}`,
   },
   {
     nom: 'sous-genre',
