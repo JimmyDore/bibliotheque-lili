@@ -21,6 +21,7 @@ import { routesListe } from './routes-liste.mjs';
 import { routesLus } from './routes-lus.mjs';
 import { routesImport } from './routes-import.mjs';
 import { routesLiseuse } from './routes-liseuse.mjs';
+import { routesNouveautes, routesSuivis } from './routes-nouveautes.mjs';
 import { routesMesAuteurs } from './routes-mes-auteurs.mjs';
 import { creerEnrichisseur } from './enrichissement.mjs';
 import { creerCollecte, FAMILLES } from './collecte.mjs';
@@ -81,6 +82,7 @@ const EXTENSIONS_SERVIES = new Set(Object.keys(TYPES));
  * @param {string} [options.heureCollecte] heure de Paris (HH:MM) de la collecte nocturne
  * @param {string} [options.urlHub] adresse du Hub de Jimmy, prévenu de chaque collecte nocturne
  * @param {string | null} [options.jetonHub] jeton de ping du Hub (HUB_PING_TOKEN) ; sans lui, aucun ping
+ * @param {number} [options.haikuParallele] appels à Haiku menés de front (1 par défaut)
  * @param {string} [options.dossierMesAuteurs] livres préparés pour la page « Mes auteurs », un dossier par compte
  * @param {string[]} [options.famillesCollecte] noms des familles de requêtes de la collecte (toutes par défaut)
  * @param {object} [options.autres] toute autre option (config…)
@@ -103,6 +105,7 @@ export function creerApp({
   urlHub = URL_HUB,
   jetonHub = null,
   famillesCollecte,
+  haikuParallele = 1,
   ...autres
 }) {
   if (!db) throw new Error('db est obligatoire');
@@ -115,7 +118,7 @@ export function creerApp({
     fetch,
     catalogue: catalogue ?? creerCatalogue({ fetch, maintenant, attendre, cleGoogle, quotaGoogle }),
     // Classement et résumé réécrit par Haiku, en tâche de fond.
-    enrichisseur: creerEnrichisseur({ db, maintenant, claude, journal }),
+    enrichisseur: creerEnrichisseur({ db, maintenant, claude, journal, parallele: haikuParallele }),
     ...autres,
   };
   // Collecte de la réserve des suggestions (serveur/collecte.mjs).
@@ -124,6 +127,11 @@ export function creerApp({
   const app = new Hono();
   // Les tests et les commandes attendent la fin des tâches de fond.
   app.tachesDeFond = () => deps.enrichisseur.fini();
+  // Repasse à Haiku ce que l'ancienne consigne a classé, parmi les livres qui servent.
+  app.reclasser = () =>
+    deps.enrichisseur.planifier(
+      db.prepare('SELECT livre_id FROM lectures UNION SELECT livre_id FROM envies UNION SELECT livre_id FROM reserve WHERE livre_id NOT IN (SELECT livre_id FROM classements WHERE jeunesse = 1)').all().map((l) => l.livre_id),
+    );
   // Déclencheur de la collecte : la commande `npm run collecte`, les tests,
   // et la collecte nocturne. Rend le bilan de la tranche.
   app.collecte = (options) => deps.collecte.lancer(options);
@@ -208,6 +216,8 @@ export function creerApp({
   app.route('/api/suggestions', routesSuggestions(deps));
   app.route('/api/import', routesImport(deps));
   app.route('/api/liseuse', routesLiseuse(deps));
+  app.route('/api/nouveautes', routesNouveautes(deps));
+  app.route('/api/suivis', routesSuivis(deps));
   app.route('/api/mes-auteurs', routesMesAuteurs(deps));
 
   app.all('/api/*', (c) => c.json({ erreur: 'Introuvable' }, 404));

@@ -8,6 +8,8 @@
 import { GENRES, SOUS_GENRES, SOUS_GENRES_POLAR, TONS } from './classements.mjs';
 
 export const MODELE_HAIKU = 'claude-haiku-5-5';
+/** À augmenter quand la consigne change un classement. 2 : saga familiale et romance. */
+export const VERSION_CONSIGNE = 2;
 // Sans outils, un tour ne peut que rendre la réponse ; la sortie structurée
 // peut en prendre un second si la première ne colle pas au schéma.
 const TOURS_MAX = 3;
@@ -30,8 +32,8 @@ const SCHEMA = {
 export const CONSIGNE = `Tu ranges des livres dans une bibliothèque personnelle, celle d'une lectrice française de romans. Pour la fiche reçue, rends son classement et un résumé.
 
 Classement :
-- genre : « polar » (enquête, roman policier, thriller, suspense criminel), « feel-good » (roman réconfortant : famille, amitié, amour, seconde chance) ou « autre ».
-- sous_genre : pour un polar, « polar régional » (enquête ancrée dans une région française, éditeurs comme Palémon, Bargain ou Ouest-France), « cosy » (enquête légère sans violence crue, souvent menée par une détective amateur), « thriller » (tension, tueur en série, violence) ou « polar étranger » (polar traduit qui n'est ni cosy ni thriller) ; « feel-good » pour un feel-good ; « autre » sinon.
+- genre : « polar » (enquête, roman policier, thriller, suspense criminel), « saga familiale » (une famille suivie sur plusieurs générations ou plusieurs tomes, secrets de famille, passé et présent mêlés), « romance » (l'histoire d'amour est au centre), « feel-good » (roman réconfortant : amitié, famille, seconde chance) ou « autre ». Un livre qui convient à plusieurs prend le premier de cette liste.
+- sous_genre : pour un polar, « polar régional » (enquête ancrée dans une région française, éditeurs comme Palémon, Bargain ou Ouest-France), « cosy » (enquête légère sans violence crue, souvent menée par une détective amateur), « thriller » (tension, tueur en série, violence) ou « polar étranger » (polar traduit qui n'est ni cosy ni thriller) ; sinon le même que genre.
 - chats : true seulement si un chat tient une place dans l'histoire, d'après le titre ou le résumé.
 - ton : « léger », « mixte » ou « sombre ».
 - jeunesse : true si le livre s'adresse aux enfants ou aux adolescents.
@@ -104,8 +106,7 @@ function lireSortie(s, fiche) {
   if (!valide) throw new Error('Sortie de Haiku hors schéma');
   // Le sous-genre suit le genre.
   let sousGenre = s.sous_genre;
-  if (s.genre === 'feel-good') sousGenre = 'feel-good';
-  else if (s.genre === 'autre') sousGenre = 'autre';
+  if (s.genre !== 'polar') sousGenre = s.genre;
   else if (!SOUS_GENRES_POLAR.includes(sousGenre)) sousGenre = 'autre';
   // Sans résumé source, aucun résumé : Haiku n'invente rien.
   const resume = fiche.resume ? s.resume?.trim() || null : null;

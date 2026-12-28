@@ -105,15 +105,16 @@ CREATE TABLE IF NOT EXISTS liseuse (
 -- Haiku, avec le résumé réécrit. Le résumé d'origine reste dans livres.resume.
 CREATE TABLE IF NOT EXISTS classements (
   livre_id    INTEGER PRIMARY KEY REFERENCES livres(id) ON DELETE CASCADE,
-  genre       TEXT    NOT NULL,           -- polar | feel-good | autre
-  sous_genre  TEXT    NOT NULL,           -- polar régional | cosy | thriller | polar étranger | feel-good | autre
+  genre       TEXT    NOT NULL,           -- polar | feel-good | saga familiale | romance | autre
+  sous_genre  TEXT    NOT NULL,           -- polar régional | cosy | thriller | polar étranger | feel-good | saga familiale | romance | autre
   chats       INTEGER NOT NULL,
   ton         TEXT    NOT NULL,           -- léger | mixte | sombre
   jeunesse    INTEGER NOT NULL,
   resume      TEXT,                       -- résumé réécrit (null : afficher livres.resume)
   resume_lu   TEXT,                       -- résumé d'origine envoyé à Haiku
   par         TEXT    NOT NULL,           -- haiku | secours
-  classe_le   TEXT    NOT NULL
+  classe_le   TEXT    NOT NULL,
+  consigne    INTEGER NOT NULL DEFAULT 1  -- version de la consigne de Haiku (haiku.mjs)
 );
 CREATE INDEX IF NOT EXISTS classements_sous_genre ON classements(sous_genre);
 
@@ -201,6 +202,29 @@ CREATE TABLE IF NOT EXISTS reponses_auteurs (
   maj_le    TEXT    NOT NULL,
   PRIMARY KEY (compte_id, sorte, cle)
 );
+
+-- Genres qu'un compte aime ou ne veut pas (serveur/gouts.mjs).
+CREATE TABLE IF NOT EXISTS gouts (
+  compte_id INTEGER NOT NULL REFERENCES comptes(id) ON DELETE CASCADE,
+  genre     TEXT    NOT NULL,
+  avis      TEXT    NOT NULL CHECK (avis IN ('oui', 'non')),
+  PRIMARY KEY (compte_id, genre)
+);
+
+-- Auteurs suivis (serveur/suivis.mjs) ; « cle » est la clé d'auteur.
+CREATE TABLE IF NOT EXISTS suivis (
+  compte_id INTEGER NOT NULL REFERENCES comptes(id) ON DELETE CASCADE,
+  cle       TEXT    NOT NULL,
+  auteur    TEXT    NOT NULL,
+  depuis    TEXT    NOT NULL,
+  PRIMARY KEY (compte_id, cle)
+);
+
+-- Dernière visite de l'onglet Nouveautés (serveur/nouveautes.mjs), pour la pastille.
+CREATE TABLE IF NOT EXISTS visites_nouveautes (
+  compte_id INTEGER PRIMARY KEY REFERENCES comptes(id) ON DELETE CASCADE,
+  vue_le    TEXT    NOT NULL
+);
 `;
 
 /**
@@ -232,6 +256,17 @@ function migrerLeTri(db) {
   }
 }
 
+/** Une base d'avant la saga familiale et la romance : ses classements sont de la première consigne. */
+function ajouterConsigne(db) {
+  if (db.prepare("SELECT 1 FROM pragma_table_info('classements') WHERE name = 'consigne'").get()) return;
+  try {
+    db.exec('ALTER TABLE classements ADD COLUMN consigne INTEGER NOT NULL DEFAULT 1');
+  } catch (e) {
+    // Un autre processus vient de l'ajouter.
+    if (!/duplicate column/i.test(e.message)) throw e;
+  }
+}
+
 /** @param {string} chemin fichier de la base, ou ':memory:' pour les tests */
 export function ouvrirBase(chemin) {
   const db = new DatabaseSync(chemin);
@@ -243,5 +278,6 @@ export function ouvrirBase(chemin) {
   db.exec('PRAGMA foreign_keys = ON');
   db.exec(SCHEMA);
   migrerLeTri(db);
+  ajouterConsigne(db);
   return db;
 }

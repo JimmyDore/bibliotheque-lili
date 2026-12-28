@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { banc } from './banc.mjs';
 import { rejouer } from './enregistrements/rejouer.mjs';
+import { profilDuCompte } from './profil.mjs';
 
 const AUTEURS = ['M.C. Beaton', 'D.K. Hood', 'Donna Leon', 'Jean-Luc Bannalec', 'Virginie Grimaldi'];
 const ENREGISTREMENTS = ['auteur-mc-beaton', 'auteur-dk-hood', 'auteur-donna-leon', 'auteur-jean-luc-bannalec', 'auteur-virginie-grimaldi'];
@@ -178,7 +179,7 @@ test('jamais un livre lu, sur la liseuse, dans Ma liste, écarté par « Pas pou
   for (const id of vues) assert.ok(!interdits.has(id), `livre ${id} suggéré`);
 });
 
-test('diversité : un auteur par série de 3, des sous-genres qui alternent, une place sur dix pour un auteur jamais lu', async () => {
+test('diversité : un auteur par série de 3, des sous-genres qui alternent, deux places sur trois pour un auteur jamais lu', async () => {
   const { lili } = await liliAvecReserve({ jimmy: true });
   const series = [(await lili.duJour()).suggestions];
   for (let i = 0; i < 9; i++) series.push((await lili.encore()).suggestions);
@@ -192,12 +193,12 @@ test('diversité : un auteur par série de 3, des sous-genres qui alternent, une
   for (let i = 0; i < 30; i += 3) assert.ok(new Set(sousGenres.slice(i, i + 3)).size >= 2, `série ${i / 3 + 1} : ${sousGenres.slice(i, i + 3)}`);
 
   const jamaisLus = ['D.K. Hood', 'Virginie Grimaldi'];
-  for (let i = 0; i < 30; i += 10) {
-    const dix = toutes.slice(i, i + 10);
-    assert.ok(dix.some((s) => jamaisLus.includes(s.auteur)), dix.map((s) => s.auteur).join(', '));
+  for (const [premiere, ...autres] of series) {
+    assert.ok(!jamaisLus.includes(premiere.auteur), `d'abord un auteur connu : ${premiere.auteur}`);
+    // La réserve n'a que deux auteurs jamais lus, et peu de livres de D.K. Hood :
+    // sa place revient alors à un auteur connu.
+    assert.ok(autres.some((s) => jamaisLus.includes(s.auteur)), autres.map((s) => s.auteur).join(', '));
   }
-  const decouvertes = toutes.filter((s) => jamaisLus.includes(s.auteur));
-  assert.ok(decouvertes.length < 15, `${decouvertes.length} découvertes sur 30 : les auteurs lus restent en tête`);
 });
 
 /** Les auteurs des `n` premières suggestions d'un compte : la série du jour puis « Encore ». */
@@ -233,7 +234,7 @@ test('un auteur aimé remonte, un auteur « bof » descend', async () => {
 });
 
 test('« Ça me tente » met le livre dans Ma liste et renforce son auteur', async () => {
-  const { lectrices } = await liliAvecReserve({ jimmy: true, jumelles: ['Lila'] });
+  const { b, lectrices } = await liliAvecReserve({ jimmy: true, jumelles: ['Lila'] });
   const { Lili: lili, Lila: lila } = lectrices;
   // Grimaldi plutôt que D.K. Hood, dont Apple n'a que des livres en anglais (hors réserve).
   const [grimaldi, grimaldi2] = await lili.livresDe('Virginie Grimaldi');
@@ -250,9 +251,9 @@ test('« Ça me tente » met le livre dans Ma liste et renforce son auteur', asy
   assert.equal((await lili.reagir(999999, 'tente')).status, 404);
 
   // Lila, sans réaction, sert de témoin.
-  const deLili = await auteursTires(lili);
-  const deLila = await auteursTires(lila);
-  assert.ok(combien(deLili, 'Virginie Grimaldi') > combien(deLila, 'Virginie Grimaldi'), `Lili : ${deLili}\nLila : ${deLila}`);
+  const affinite = (l) => profilDuCompte(b.db, l.id).affinite('Virginie Grimaldi');
+  assert.equal(affinite(lila), 0);
+  assert.ok(affinite(lili) > 0.5, `${affinite(lili)}`);
 });
 
 test('« Pas pour moi » écarte le livre et affaiblit son auteur', async () => {
@@ -324,12 +325,11 @@ test('la place d’un auteur jamais lu garde la raison de son critère dominant 
   const { lili } = await liliAvecReserve({ jimmy: true });
   const tires = (await lili.duJour()).suggestions;
   for (let i = 0; i < 9; i++) tires.push(...(await lili.encore()).suggestions);
-  // Les places 10, 20 et 30 vont à un auteur qu'elle n'a jamais lu. Les
-  // romans de Virginie Grimaldi qui les prennent sont très notés sur Apple
-  // Books : c'est ce qui est dit, pas « Une découverte ».
-  const places = [tires[9], tires[19], tires[29]];
+  // Les romans de Virginie Grimaldi, qu'elle n'a jamais lue, sont très notés
+  // sur Apple Books : c'est ce qui est dit, pas « Une découverte ».
+  const places = tires.filter((s) => s.auteur === 'Virginie Grimaldi' && s.critere !== 'nouveaute').slice(0, 3);
+  assert.equal(places.length, 3);
   for (const s of places) {
-    assert.ok(['D.K. Hood', 'Virginie Grimaldi'].includes(s.auteur), s.auteur);
     assert.equal(s.critere, 'popularite', `${s.titre} : ${s.raison}`);
     assert.equal(s.raison, 'Très apprécié des lecteurs');
   }

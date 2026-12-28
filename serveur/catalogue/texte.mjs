@@ -211,7 +211,7 @@ export function nettoyerResume(texte) {
 
 // Mots outils de quelques langues : un texte est en français si ses mots
 // outils français l'emportent. Les lettres que le français n'emploie pas
-// (ñ, ø, å, ß…) suffisent à juger un titre seul.
+// (ñ, ø, å, ß, ț…) suffisent à juger un titre seul.
 const MOTS_OUTILS = Object.fromEntries(
   Object.entries({
     fre: 'le la les un une des du de et est dans pour qui que sur avec pas son sa ses il elle au aux ce cette ces mais plus nous vous leur sont était être où comme ne se lui',
@@ -222,10 +222,11 @@ const MOTS_OUTILS = Object.fromEntries(
     cat: 'els i és amb per seu seva dels als també però la el que un una del les',
     ita: 'il lo gli e è di che per con non della sono nel una un la le',
     por: 'o os as e é do da dos das que um uma com não para no na',
+    rum: 'și în cu pe care mai din nu este lui un o la să a de al ale sau dar ce fi au se',
     swe: 'och att det som en är på för med av den till har inte han hon',
   }).map(([langue, mots]) => [langue, new Set(mots.split(' '))]),
 );
-const LETTRES_ETRANGERES = /[ñáíóúãõåøæßłąęśźżčřšžőűğıì]/i;
+const LETTRES_ETRANGERES = /[ñáíóúãõåøæßłąęśźżčřšžőűğıìățșţş]/i;
 
 /**
  * La langue d'un texte, devinée par ses mots outils : 'fre', 'autre', ou

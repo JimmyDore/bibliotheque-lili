@@ -9,7 +9,9 @@ const a = (re) => (texte) => re.test(texte);
 const GENRES_POLAR = a(/\b(policier|polar|suspense|thriller|myster|detective|enquete|crime|romans? noirs?|serie noire|rivages noir|masque|mystery)/);
 const GENRES_COSY = a(/\b(cozy|cosy)\b/);
 const GENRES_THRILLER = a(/\bthriller/);
-const GENRES_FEEL_GOOD = a(/\b(feel good|romance|comedies? romantiques?|sentimental)/);
+const GENRES_ROMANCE = a(/\b(romance|comedies? romantiques?|sentimental)/);
+const GENRES_FEEL_GOOD = a(/\bfeel good/);
+const MOTS_SAGA = a(/\b(saga|secrets? de famille|(?:trois|quatre|plusieurs) generations|de generation en generation)\b/);
 const GENRES_JEUNESSE = a(/\b(jeunesse|enfants?|jeunes adultes|juvenile|young adult|junior)\b/);
 const EDITEURS_REGIONAUX = a(/\b(palemon|bargain|ouest france|la geste|geste editions|terre de brume|editions du caiman)\b/);
 
@@ -50,6 +52,8 @@ export function classerSecours(livre, editions) {
     const ton = sousGenre === 'thriller' ? 'sombre' : sousGenre === 'cosy' ? 'léger' : 'mixte';
     return { genre: 'polar', sousGenre, chats, ton, jeunesse };
   }
+  if (MOTS_SAGA(texte)) return { genre: 'saga familiale', sousGenre: 'saga familiale', chats, ton: 'mixte', jeunesse };
+  if (GENRES_ROMANCE(indices)) return { genre: 'romance', sousGenre: 'romance', chats, ton: 'léger', jeunesse };
   const motsFeelGood = new Set(texte.match(MOTS_FEEL_GOOD) ?? []).size;
   if (GENRES_FEEL_GOOD(indices) || motsFeelGood >= 2) {
     return { genre: 'feel-good', sousGenre: 'feel-good', chats, ton: 'léger', jeunesse };

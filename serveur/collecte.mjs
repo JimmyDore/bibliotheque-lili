@@ -24,10 +24,12 @@ import { rangerLivres } from './livres.mjs';
 import { normaliser } from './catalogue/index.mjs';
 import { ajouterALaReserve } from './reserve.mjs';
 import { amorceDuCompte, cleDAuteur } from './profil.mjs';
+import { genresAimes } from './gouts.mjs';
+import { voisinsDesGenres } from './voisins.mjs';
 
 /**
  * Les auteurs lus par les comptes, les plus aimés et les plus lus d'abord ;
- * l'amorce des comptes sans lectures. Les lectures jeunesse ne comptent pas.
+ * les auteurs suivis ; l'amorce des comptes sans lectures. Les lectures jeunesse ne comptent pas.
  */
 export function auteursACollecter(db) {
   const auteurs = new Map(); // cle → { nom, aimes, lus }
@@ -47,6 +49,7 @@ export function auteursACollecter(db) {
     )
     .all();
   for (const l of lignes) compter(l.auteur, l.aimes, l.lus);
+  for (const { auteur } of db.prepare('SELECT DISTINCT auteur FROM suivis').all()) compter(auteur, 0, 1);
   const sansLectures = db.prepare(`SELECT id FROM comptes WHERE id NOT IN (SELECT compte_id FROM lectures WHERE livre_id NOT IN ${SQL_LIVRES_JEUNESSE})`)
     .all();
   for (const { id } of sansLectures) for (const nom of amorceDuCompte(db, id)) compter(nom, 0, 0);
@@ -139,6 +142,19 @@ export const FAMILLES = [
         libelle: auteur,
         chercher: (catalogue) => catalogue.catalogueAuteur(auteur),
       })),
+  },
+  {
+    nom: 'auteurs-voisins',
+    demandes: (db) => {
+      const dejaLa = new Set(auteursACollecter(db).map(cleDAuteur));
+      return voisinsDesGenres(genresAimes(db))
+        .filter((auteur) => !dejaLa.has(cleDAuteur(auteur)))
+        .map((auteur) => ({
+          cle: `auteur:${cleDAuteur(auteur)}`,
+          libelle: auteur,
+          chercher: (catalogue) => catalogue.catalogueAuteur(auteur),
+        }));
+    },
   },
   {
     nom: 'auteurs-proches',

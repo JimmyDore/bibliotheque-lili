@@ -85,7 +85,7 @@ main {
   margin: 0 auto;
   padding: 5px;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   border-radius: 26px;
   background: rgb(255 255 255 / 0.88);
   backdrop-filter: blur(22px) saturate(1.8);
@@ -107,6 +107,25 @@ main {
   white-space: nowrap;
   text-decoration: none;
   -webkit-tap-highlight-color: transparent;
+}
+
+.onglets a {
+  position: relative;
+}
+
+.pastille {
+  position: absolute;
+  top: 5px;
+  left: calc(50% + 7px);
+  min-width: 21px;
+  padding: 0 6px;
+  border-radius: 999px;
+  color: #fff;
+  background: var(--coeur);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 21px;
+  text-align: center;
 }
 
 .onglets svg {
@@ -588,6 +607,49 @@ main {
 
 .auteur-liseuse .resultats {
   padding-bottom: 14px;
+}
+
+/* Nouveautés (nouveautes.js) */
+.groupe-nouveautes h2 {
+  margin: 8px 0 4px;
+  font-size: 24px;
+}
+
+.groupe-nouveautes + .groupe-nouveautes {
+  margin-top: 30px;
+}
+
+.nouveaute-date {
+  display: block;
+  color: var(--encre-douce);
+  font-size: 17px;
+}
+
+.nouveaute-date b {
+  margin-right: 8px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  color: #fff;
+  background: var(--coeur);
+  font-size: 14px;
+}
+
+.suivis {
+  margin-top: 34px;
+  border-top: 1px solid var(--trait);
+}
+
+.suivis-liste {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.suivis-liste li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 /* Fiche d'un livre */

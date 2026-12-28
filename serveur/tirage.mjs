@@ -7,8 +7,9 @@
 //   - un critère à `plafond` (le tome suivant) ne domine pas plus
 //     de `plafond` livres ;
 //   - les sous-genres alternent selon les proportions du profil ;
-//   - une place sur dix (sur toutes les suggestions du compte) va à un auteur
-//     jamais lu, présenté par la raison de son critère dominant.
+//   - deux places sur trois vont à un auteur que le compte ne connaît pas (ni
+//     lu, ni suivi), dans les genres qu'il aime s'il les a dits ; la première
+//     va à un auteur qu'il connaît (ou au tome suivant). Faute de candidat, l'autre sorte la prend.
 import { candidatsDuCompte } from './reserve.mjs';
 import { profilDuCompte, cleDAuteur } from './profil.mjs';
 import { scorer, CRITERES } from './score.mjs';
@@ -16,7 +17,7 @@ import { tomesSuivants } from './series.mjs';
 import { jourDe, decaler } from './paris.mjs';
 
 export const PAR_SERIE = 3;
-const UNE_PLACE_SUR = 10;
+const PLACE_CONNUE = 0; // la première de chaque série de 3
 // Un livre déjà suggéré ces derniers jours passe après les autres.
 const JOURS_SANS_REVENIR = 30;
 // Poids des règles de diversité face au score (qui va de 0 à 1).
@@ -80,7 +81,6 @@ export function tirer(db, compteId, maintenant, { n = PAR_SERIE, completer = fal
   const parSousGenre = new Map();
   for (const { sousGenre } of tirees) parSousGenre.set(sousGenre, (parSousGenre.get(sousGenre) ?? 0) + 1);
   let nbAujourdhui = tirees.length;
-  let place = db.prepare('SELECT count(*) AS n FROM suggestions WHERE compte_id = ?').get(compteId).n;
   let rang = tirees.at(-1)?.rang ?? 0;
 
   const pris = new Set();
@@ -91,8 +91,7 @@ export function tirer(db, compteId, maintenant, { n = PAR_SERIE, completer = fal
     const auteursSerie = new Set(serie.map((s) => s.cleAuteur));
     const criteresSerie = serie.map((s) => s.critere);
     const sousGenresSerie = serie.map((s) => s.sousGenre);
-    place += 1;
-    const decouverte = place % UNE_PLACE_SUR === 0;
+    const decouverte = serie.length % PAR_SERIE !== PLACE_CONNUE;
 
     const permis = (c) =>
       !pris.has(c.livre.id) &&
@@ -106,7 +105,8 @@ export function tirer(db, compteId, maintenant, { n = PAR_SERIE, completer = fal
       return c.rangement + BONUS_ALTERNANCE * deficit - MALUS_MEME_SOUS_GENRE * memes;
     };
     let choix = null;
-    let tour = decouverte ? candidats.filter((c) => c.inconnu && permis(c)) : [];
+    const voulu = (c) => !decouverte || !profil.voulus.size || profil.voulus.has(c.livre.sousGenre);
+    let tour = candidats.filter((c) => c.inconnu === decouverte && voulu(c) && permis(c));
     if (!tour.length) tour = candidats.filter(permis);
     for (const c of tour) if (!choix || note(c) > note(choix)) choix = c;
     if (!choix) break;

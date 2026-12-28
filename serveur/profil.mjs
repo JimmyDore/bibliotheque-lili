@@ -1,16 +1,20 @@
 // Profil d'un compte, tiré de ses lectures et de ses réactions : le poids de
 // chaque auteur, la répartition des sous-genres, et les éditeurs et
-// collections des livres aimés (pour les auteurs proches). Un compte sans
+// collections des livres aimés (pour les auteurs proches). S'y ajoutent les
+// envies, les auteurs suivis et les genres que le compte dit aimer. Un compte sans
 // lectures part d'une amorce d'auteurs. Les livres jeunesse n'y comptent pas.
 import { cleAuteur, normaliser } from './catalogue/texte.mjs';
 import { SQL_LIVRES_JEUNESSE } from './classements.mjs';
+import { goutsDuCompte } from './gouts.mjs';
 
 /** Amorce d'un compte sans lectures ni amorce à lui : des auteurs connus des sources. */
 export const AMORCE_PAR_DEFAUT = ['M.C. Beaton', 'Donna Leon', 'Jean-Luc Bannalec', 'D.K. Hood', 'Virginie Grimaldi'];
 
 // Ce que pèse une lecture ou une réaction pour l'auteur et pour le sous-genre.
-const POIDS_AUTEUR = { aime: 1, bof: -0.75, nonNote: 0.4, tente: 0.6, pasPourMoi: -0.3, amorce: 1 };
-const POIDS_SOUS_GENRE = { aime: 1.5, bof: 0.3, nonNote: 1, tente: 1, pasPourMoi: -0.5 };
+const POIDS_AUTEUR = { aime: 1, bof: -0.75, nonNote: 0.4, tente: 0.6, pasPourMoi: -0.3, amorce: 1, envie: 0.2, suivi: 0.1 };
+const POIDS_SOUS_GENRE = { aime: 1.5, bof: 0.3, nonNote: 1, tente: 1, pasPourMoi: -0.5, envie: 0.5 };
+// Un genre dit aimé pèse comme ces quelques lectures, réparties entre ses sous-genres.
+const POIDS_GOUT = 6;
 
 export const cleDAuteur = (nom) => cleAuteur(nom ?? '');
 
@@ -32,8 +36,9 @@ const nomsDe = (editions, champ) => [...new Set(editions.map((e) => e[champ]).fi
 /**
  * @returns {{
  *   affinite: (auteur: string) => number,      // entre -1 et 1
- *   auteurConnu: (auteur: string) => boolean,  // lu, ou dans l'amorce
- *   partSousGenre: (sg: string) => number,     // 0 à 1, le sous-genre dominant vaut 1
+ *   auteurConnu: (auteur: string) => boolean,  // lu, suivi, ou dans l'amorce
+ *   voulus: Set<string>,                       // sous-genres des genres dits aimés (vide : rien de dit)
+ *   partSousGenre: (sg: string) => number,     // 0 à 1, un genre aimé ou dominant vaut 1 ; -1 s'il est refusé
  *   proportions: Map<string, number>,          // somme 1 (vide sans lectures)
  *   procheDe: (livre) => { auteur: string, force: number } | null, // l'auteur aimé dont il partage collection (1) ou éditeur (0,5)
  *   amorce: boolean,
@@ -84,6 +89,23 @@ export function profilDuCompte(db, compteId) {
     ajouterSousGenre(r.sousGenre, POIDS_SOUS_GENRE[sorte]);
   }
 
+  // Un livre de Ma liste, hors « Ça me tente » déjà compté.
+  const envies = db
+    .prepare(
+      `SELECT l.auteur, c.sous_genre AS sousGenre
+       FROM envies x JOIN livres l ON l.id = x.livre_id LEFT JOIN classements c ON c.livre_id = l.id
+       WHERE x.compte_id = ? AND x.livre_id NOT IN ${SQL_LIVRES_JEUNESSE}
+         AND x.livre_id NOT IN (SELECT livre_id FROM reactions WHERE compte_id = ?)`,
+    )
+    .all(compteId, compteId);
+  for (const e of envies) {
+    ajouterAuteur(e.auteur, POIDS_AUTEUR.envie, false);
+    ajouterSousGenre(e.sousGenre, POIDS_SOUS_GENRE.envie);
+  }
+  for (const { auteur } of db.prepare('SELECT auteur FROM suivis WHERE compte_id = ?').all(compteId)) ajouterAuteur(auteur, POIDS_AUTEUR.suivi, true);
+  const { voulus, refuses } = goutsDuCompte(db, compteId);
+  for (const sg of voulus) ajouterSousGenre(sg, POIDS_GOUT / voulus.size);
+
   // Proportions des sous-genres (les poids négatifs ne comptent pas).
   const total = [...sousGenres.values()].reduce((s, p) => s + Math.max(0, p), 0);
   const proportions = new Map(total > 0 ? [...sousGenres].map(([sg, p]) => [sg, Math.max(0, p) / total]) : []);
@@ -104,9 +126,14 @@ export function profilDuCompte(db, compteId) {
   return {
     amorce,
     proportions,
+    voulus,
     affinite: (nom) => Math.tanh(auteurs.get(cleDAuteur(nom))?.poids ?? 0),
     auteurConnu: (nom) => Boolean(auteurs.get(cleDAuteur(nom))?.lu),
-    partSousGenre: (sg) => (plusGrande > 0 ? (proportions.get(sg) ?? 0) / plusGrande : 0),
+    partSousGenre: (sg) => {
+      if (refuses.has(sg)) return -1;
+      if (voulus.has(sg)) return 1;
+      return plusGrande > 0 ? (proportions.get(sg) ?? 0) / plusGrande : 0;
+    },
     /** Collection partagée d'abord (1), sinon éditeur partagé (0,5) ; jamais l'auteur lui-même. */
     procheDe(livre) {
       const soi = cleDAuteur(livre.auteur);

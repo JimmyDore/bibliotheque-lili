@@ -101,7 +101,7 @@ export async function ouvrirFiche(id) {
   $('titre').textContent = livre.titre;
   $('auteur').textContent = livre.auteur;
   $('serie').textContent = livre.serie ? (livre.tome ? `${livre.serie} · tome ${livre.tome}` : livre.serie) : '';
-  $('annee').textContent = livre.annee ? `Paru en ${livre.annee}` : '';
+  $('annee').textContent = livre.annee ? `${livre.annee > new Date().getFullYear() ? 'À paraître' : 'Paru'} en ${livre.annee}` : '';
   if (livre.resume) {
     $('resume').replaceChildren(...paragraphes(livre.resume));
     $('provenance').textContent = livre.resumeReecrit ? `Résumé : ${livre.provenance}, reformulé` : `Résumé : ${livre.provenance}`;

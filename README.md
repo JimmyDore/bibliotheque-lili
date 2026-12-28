@@ -18,6 +18,8 @@ npm run compte -- regenerer <id>           # nouveau code, l'ancien et ses cooki
 npm run compte -- amorce <id> "Donna Leon" "M.C. Beaton"   # auteurs de départ d'un compte sans lectures
 npm run compte -- reponses <id>            # réponses à la page « Mes auteurs », en JSON
 npm run collecte                           # une tranche de collecte de la réserve (--max <n>, --forcer)
+npm run compte -- importer-reponses <id>   # range ces réponses dans sa bibliothèque (--essai : bilan seul)
+npm run collecte -- --reclasser            # Haiku reclasse les livres vus par une ancienne consigne
 npm run collecte -- --nuit                 # le passage de la nuit tout de suite (300 requêtes au plus), signalé au Hub
 SESSION_SECRET=dev COOKIE_SECURE=false npm start   # http://localhost:8787
 
@@ -129,9 +131,9 @@ Chacune rend `{ livres: [{ cle, editions, livre }], erreurs: ['apple', …] }`. 
 
 ### Enrichissement par Claude Haiku
 
-Chaque livre rangé par une recherche passe par `deps.enrichisseur.planifier(ids)` (à appeler aussi après tout autre `rangerLivres` : import, collecte). Le livre reçoit tout de suite un classement de secours, puis Haiku est appelé en tâche de fond, un livre à la fois ; la réponse HTTP n'attend jamais. Un livre déjà classé par Haiku sur le même résumé n'est pas renvoyé. Sans clé, ou si l'API échoue, refuse ou sort du schéma, le secours reste (l'échec est noté dans le journal).
+Chaque livre rangé par une recherche passe par `deps.enrichisseur.planifier(ids)` (à appeler aussi après tout autre `rangerLivres` : import, collecte). Le livre reçoit tout de suite un classement de secours, puis Haiku est appelé en tâche de fond, un livre à la fois ; la réponse HTTP n'attend jamais. Un livre déjà classé par Haiku sur le même résumé n'est pas renvoyé, sauf hors polar si la consigne a changé depuis (`VERSION_CONSIGNE`). Sans clé, ou si l'API échoue, refuse ou sort du schéma, le secours reste (l'échec est noté dans le journal).
 
-Le classement est dans la table `classements` et se lit par `classementDuLivre(db, id)` (serveur/classements.mjs) : `{ genre, sousGenre, chats, ton, jeunesse, par, resume, resumeLu }`. `genre` ∈ `polar | feel-good | autre`, `sousGenre` ∈ `SOUS_GENRES` (`polar régional`, `cosy`, `thriller`, `polar étranger`, `feel-good`, `autre`), `ton` ∈ `léger | mixte | sombre`, `par` ∈ `haiku | secours`. Le résumé réécrit (2 ou 3 phrases, traduit si la source est en anglais) n'existe que si la source en donne un ; le résumé d'origine nettoyé reste dans `livres.resume`.
+Le classement est dans la table `classements` et se lit par `classementDuLivre(db, id)` (serveur/classements.mjs) : `{ genre, sousGenre, chats, ton, jeunesse, par, resume, resumeLu }`. `genre` ∈ `polar | feel-good | saga familiale | romance | autre`, `sousGenre` ∈ `SOUS_GENRES` (`polar régional`, `cosy`, `thriller`, `polar étranger`, `feel-good`, `saga familiale`, `romance`, `autre`), `ton` ∈ `léger | mixte | sombre`, `par` ∈ `haiku | secours`. Le résumé réécrit (2 ou 3 phrases, traduit si la source est en anglais) n'existe que si la source en donne un ; le résumé d'origine nettoyé reste dans `livres.resume`.
 
 La fiche (`GET /api/livres/:id`) porte `resume` (réécrit, sinon d'origine), `resumeOrigine`, `resumeReecrit` et `classement`.
 
@@ -141,7 +143,7 @@ Chaque livre renvoyé (recherche, fiche, Ma liste, Déjà lus) porte `etat`, l'�
 
 Ma liste : `GET /api/liste` (rangée par statut, « à chercher » d'abord, puis du plus récent au plus ancien) ; `PUT /api/liste/:id` ajoute le livre « à chercher » sans toucher au statut s'il y est déjà, ou change son statut avec `{ "statut": "a-chercher" | "trouve" | "telecharge" | "introuvable" }` ; `DELETE /api/liste/:id` le retire. PUT et DELETE rendent `{ id, etat }`.
 
-Le front a trois onglets : À découvrir, Chercher et Mes livres, qui réunit trois rayons (`#liste`, `#lus`, `#liseuse`, app/app.js).
+Le front a quatre onglets : À découvrir, Nouveautés, Chercher et Mes livres, qui réunit trois rayons (`#liste`, `#lus`, `#liseuse`, app/app.js).
 
 Déjà lus : une lecture a un avis (`aime`, `bof` ou `null` pour non noté), un petit mot et une date d'ajout.
 - `GET /api/lus?q=…` : les lectures, de la plus récente à la plus ancienne (date d'ajout) ; `q` filtre sur titre, auteur et série, sans accents ni majuscules.
@@ -157,7 +159,8 @@ Une base d'avant la liseuse est convertie à l'ouverture (`migrerLeTri`, serveur
 ### À découvrir : réserve, score, tirage
 
 La **collecte** (`creerCollecte`, serveur/collecte.mjs) remplit la table `reserve`. Elle parcourt des familles de requêtes (`FAMILLES`), dans l'ordre ; chacune rend ses demandes par priorité, `{ cle, libelle, chercher(catalogue, { depuis }) }` :
-- `auteurs-lus` : `catalogueAuteur` de chaque auteur lu par un compte (les plus aimés puis les plus lus d'abord), et l'amorce des comptes sans lectures (la leur, sinon `AMORCE_PAR_DEFAUT`) ;
+- `auteurs-lus` : `catalogueAuteur` de chaque auteur lu par un compte (les plus aimés puis les plus lus d'abord) ou suivi, et l'amorce des comptes sans lectures (la leur, sinon `AMORCE_PAR_DEFAUT`) ;
+- `auteurs-voisins` : les auteurs reconnus (`VOISINS`, serveur/voisins.mjs) des genres qu'un compte dit aimer ;
 - `auteurs-proches` : les collections et éditeurs des livres aimés, à la BnF (sans les éditeurs généralistes ni les collections qui ne sont que la série d'un auteur) ;
 - `liste-blanche` : `LISTE_BLANCHE`, éditeurs et collections de polar régional, de polar et de feel-good, à la BnF ;
 - `genres-apple` : `GENRES_APPLE`, « Mystères cozy » et « Détectives féminins » ;
@@ -169,13 +172,20 @@ La **collecte nocturne** (`app.collecteNocturne.passer()`, serveur/collecte-noct
 
 Dans la réserve, l'année d'un livre est celle de sa première parution : un tome ne peut pas être paru après le tome suivant de sa série (les rééditions numériques d'Apple ne passent pas pour des nouveautés). Une **nouveauté** a paru dans les 18 derniers mois : la date de première parution est la plus ancienne de toutes les éditions, au jour près quand Apple ou Google la donnent (`infos.date`), au 1er janvier pour une année seule. Un livre connu par une édition de poche (Points, 10/18, Charleston poche, J’ai lu…) n’est une nouveauté que si une édition grand format le confirme.
 
-Le **profil** (`profilDuCompte`, serveur/profil.mjs) vient des lectures : un auteur gagne 1 par livre aimé, 0,4 par livre non noté (la liseuse ne compte pas), perd 0,75 par « bof » ; « Ça me tente » ajoute 0,6, « Pas pour moi » retire 0,3 (l'affinité est `tanh` de cette somme). Les sous-genres sont répartis de la même façon. Les auteurs proches partagent une collection (ou un éditeur) avec un livre aimé.
+Le **profil** (`profilDuCompte`, serveur/profil.mjs) vient des lectures : un auteur gagne 1 par livre aimé, 0,4 par livre non noté (la liseuse ne compte pas), perd 0,75 par « bof » ; « Ça me tente » ajoute 0,6, « Pas pour moi » retire 0,3 (l'affinité est `tanh` de cette somme). Les envies (0,2) et les auteurs suivis (0,1) comptent un peu. Les sous-genres sont répartis de la même façon, et un genre dit aimé (`gouts`, serveur/gouts.mjs) vaut le maximum. Les auteurs proches partagent une collection (ou un éditeur) avec un livre aimé.
 
-Le **score** (serveur/score.mjs) somme les critères de `CRITERES` (tome suivant 0,30, auteur 0,25, proche 0,15, sous-genre 0,15, nouveauté 0,07, chats 0,05, popularité 0,03). La raison vient du critère qui pèse le plus et qui a quelque chose à dire. Un critère : `{ nom, poids, valeur(livre, profil, ctx), raison(livre, detail, ctx), plafond? }` ; `plafond` limite le nombre de livres que ce critère domine dans une série de 3.
+Le **score** (serveur/score.mjs) somme les critères de `CRITERES` (tome suivant 0,30, auteur 0,25, proche 0,15, sous-genre 0,15, auteur reconnu 0,10, nouveauté 0,07, chats 0,05, popularité 0,03). La raison vient du critère qui pèse le plus et qui a quelque chose à dire. Un critère : `{ nom, poids, valeur(livre, profil, ctx), raison(livre, detail, ctx), plafond? }` ; `plafond` limite le nombre de livres que ce critère domine dans une série de 3.
 
-Le **tirage** (serveur/tirage.mjs) enregistre chaque suggestion (`suggestions` : compte, jour de Paris, rang, livre, critère, raison). Exclus : livres lus, sur la liseuse, dans Ma liste, écartés par « Pas pour moi », inconnus (sans autre édition que celle du nom de fichier, `SQL_LIVRE_CONNU`), simples noms de série (« Une enquête du commissaire Dupin », `detecteurDeSeries` dans serveur/series.mjs), livres classés jeunesse. Les lectures jeunesse ne comptent pas non plus dans le profil, les tomes suivants et les auteurs collectés (`SQL_LIVRES_JEUNESSE`, serveur/classements.mjs) ; ces livres restent dans Chercher. Dans une série : un auteur une seule fois, les sous-genres alternent selon les proportions du profil ; une place sur dix (sur toutes les suggestions du compte) va à un auteur jamais lu, présenté par la raison de son critère dominant (« Une découverte » si aucun critère n’a rien à dire). Un livre suggéré ces 30 derniers jours passe après les autres.
+Le **tirage** (serveur/tirage.mjs) enregistre chaque suggestion (`suggestions` : compte, jour de Paris, rang, livre, critère, raison). Exclus : livres lus, sur la liseuse, dans Ma liste, écartés par « Pas pour moi », inconnus (sans autre édition que celle du nom de fichier, `SQL_LIVRE_CONNU`), simples noms de série (« Une enquête du commissaire Dupin », `detecteurDeSeries` dans serveur/series.mjs), livres classés jeunesse. Les lectures jeunesse ne comptent pas non plus dans le profil, les tomes suivants et les auteurs collectés (`SQL_LIVRES_JEUNESSE`, serveur/classements.mjs) ; ces livres restent dans Chercher. Dans une série : un auteur une seule fois, les sous-genres alternent selon les proportions du profil ; la première place va à un auteur connu (lu ou suivi) ou au tome suivant, les deux autres à des auteurs qu'il ne connaît pas, dans les genres qu'il aime, présentés par la raison de leur critère dominant (« Une découverte » si aucun critère n’a rien à dire). Un livre suggéré ces 30 derniers jours passe après les autres.
 
 Côté HTTP : `GET /api/suggestions` (les 3 du jour, tirées au premier appel ; un livre écarté en disparaît), `POST /api/suggestions/encore` (3 de plus), `PUT /api/suggestions/:id/reaction` avec `{ "reaction": "tente" | "pas-pour-moi" }`. Chaque suggestion porte `raison`, `critere`, `rang`, `resume` (court) et `etat`, qui a gagné la clé `reaction`.
+
+### Nouveautés et auteurs suivis
+
+`nouveautesDuCompte` (serveur/nouveautes.mjs) rend les livres à paraître et parus depuis un an des auteurs suivis (`suivis`) : en français, sans jeunesse, poche seul, extraits, coffrets, essais ni doublons (serveur/doublons.mjs, qui sert aussi aux suggestions). La date est celle de la première parution (serveur/parution.mjs).
+- `GET /api/nouveautes` : `{ aParaitre, sortis, auteurs }` ; chaque livre porte `parution: { date, precise }` et `aVoir`.
+- `GET /api/nouveautes/a-voir` : `{ aVoir }`, le nombre de livres entrés ou parus depuis la dernière visite (la pastille) ; `POST /api/nouveautes/vues` note la visite.
+- `PUT` et `DELETE /api/suivis { auteur }` ; la fiche d'un livre porte `auteurSuivi`. Les livres d'un auteur qu'on vient de suivre arrivent à la collecte de la nuit.
 
 ### Import, livres inconnus et séries
 
@@ -198,7 +208,7 @@ Google Books : le catalogue compte ses appels sur 24 h glissantes (`quotaGoogle`
 
 `/mes-auteurs` (app/mes-auteurs.html, serveur/mes-auteurs.mjs) montre à un compte les livres de ses auteurs préférés ; il touche ceux qu'il a lus (aimé, pas aimé, sans avis) ou veut lire, puis dit ses genres et d'autres auteurs. Aucun onglet n'y mène : elle s'ouvre par `/c/<code>/mes-auteurs`, le lien personnel, qui connecte aussi un ordinateur. Elle reste hors du cache de l'interface.
 
-Les livres préparés et les couvertures ne sont jamais dans le dépôt : `<DATA_DIR>/mes-auteurs/<id du compte>/livres.json` et `<auteur>.jpg` (planche de 6 vignettes par ligne). Sans ce dossier, l'API répond 404 à ce compte. Les réponses vont dans la table `reponses_auteurs`, à part : rien ne change dans les lectures ni dans la liste. `npm run compte -- reponses <id>` les affiche en JSON.
+Les livres préparés et les couvertures ne sont jamais dans le dépôt : `<DATA_DIR>/mes-auteurs/<id du compte>/livres.json` et `<auteur>.jpg` (planche de 6 vignettes par ligne). Sans ce dossier, l'API répond 404 à ce compte. Les réponses vont dans la table `reponses_auteurs`, à part, jusqu'à `npm run compte -- importer-reponses <id>` (serveur/import-reponses.mjs) : les livres vont dans Déjà lus ou Ma liste, les genres dans `gouts`, les auteurs dans `suivis`. La commande lit aussi `import.json`, à côté de `livres.json` (clé, éditions et noms de fichiers de chaque livre). Elle se relance sans risque, et ce que le compte a fait dans l'app l'emporte. `npm run compte -- reponses <id>` les affiche en JSON.
 
 ### PWA et hors connexion
 

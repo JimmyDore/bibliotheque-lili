@@ -12,7 +12,7 @@ import { livreParId, editionsDuLivre } from './livres.mjs';
 import { PROVENANCES } from './catalogue/index.mjs';
 import { classementDuLivre, enregistrerClassement } from './classements.mjs';
 import { classerSecours } from './classement-secours.mjs';
-import { demanderHaiku } from './haiku.mjs';
+import { demanderHaiku, VERSION_CONSIGNE } from './haiku.mjs';
 
 const uniques = (liste) => [...new Set(liste.filter(Boolean))];
 
@@ -38,10 +38,12 @@ function ficheHaiku(livre, editions) {
  * @param {() => Date} o.maintenant
  * @param {((args: string[], entree: string) => Promise<object>) | null} [o.claude]
  *   lanceur de `claude -p` (claude-cli.mjs) ; sans lui, Haiku n'est jamais appelé
+ * @param {number} [o.parallele] appels à Haiku menés de front
  * @param {(message: string) => void} [o.journal] où noter les échecs de Haiku
  */
-export function creerEnrichisseur({ db, maintenant, claude = null, journal = () => {} }) {
-  let file = Promise.resolve();
+export function creerEnrichisseur({ db, maintenant, claude = null, parallele = 1, journal = () => {} }) {
+  const files = Array.from({ length: parallele }, () => Promise.resolve());
+  let tour = 0;
   const prevus = new Set();
 
   async function enrichir(id) {
@@ -49,7 +51,7 @@ export function creerEnrichisseur({ db, maintenant, claude = null, journal = () 
     if (!livre) return;
     try {
       const c = await demanderHaiku({ claude, fiche: ficheHaiku(livre, editionsDuLivre(db, id)) });
-      enregistrerClassement(db, id, { ...c, resumeLu: livre.resume, par: 'haiku' }, maintenant().toISOString());
+      enregistrerClassement(db, id, { ...c, resumeLu: livre.resume, par: 'haiku', consigne: VERSION_CONSIGNE }, maintenant().toISOString());
     } catch (e) {
       journal(`Haiku n'a pas classé le livre ${id} : ${e.message}`);
     }
@@ -62,25 +64,28 @@ export function creerEnrichisseur({ db, maintenant, claude = null, journal = () 
         const livre = livreParId(db, id);
         if (!livre) continue;
         const actuel = classementDuLivre(db, id);
-        // Déjà classé par Haiku sur ce même résumé : rien à refaire.
-        if (actuel?.par === 'haiku' && actuel.resumeLu === livre.resume) continue;
+        // Déjà classé par Haiku sur ce même résumé : rien à refaire. La seconde
+        // consigne n'a rien changé aux polars.
+        const aJour = actuel?.consigne >= VERSION_CONSIGNE || actuel?.genre === 'polar';
+        if (actuel?.par === 'haiku' && actuel.resumeLu === livre.resume && aJour) continue;
         if (actuel?.par !== 'haiku') {
           const secours = classerSecours(livre, editionsDuLivre(db, id));
           enregistrerClassement(db, id, { ...secours, par: 'secours' }, maintenant().toISOString());
         }
         if (!claude || prevus.has(id)) continue;
         prevus.add(id);
-        file = file.then(() => enrichir(id)).finally(() => prevus.delete(id));
+        const n = tour++ % parallele;
+        files[n] = files[n].then(() => enrichir(id)).finally(() => prevus.delete(id));
       }
     },
 
     /** Attend que la file soit vide, y compris les livres ajoutés entre-temps. */
     async fini() {
-      let attendue;
+      let attendues;
       do {
-        attendue = file;
-        await attendue;
-      } while (attendue !== file);
+        attendues = [...files];
+        await Promise.all(attendues);
+      } while (attendues.some((f, i) => f !== files[i]));
     },
   };
 }

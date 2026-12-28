@@ -1,4 +1,4 @@
-// Pages servies : accueil doux sans cookie, coquille des 3 onglets avec cookie,
+// Pages servies : accueil doux sans cookie, coquille des 4 onglets avec cookie,
 // fichiers publics, et rien d'autre.
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -26,16 +26,16 @@ test('sans cookie, un fichier demandé hors navigation reçoit un 401 sec', asyn
   assert.doesNotMatch(res.headers.get('content-type'), /html/);
 });
 
-test('connectée, Lili reçoit l’app avec les 3 onglets, À découvrir en premier et ouvert', async () => {
+test('connectée, Lili reçoit l’app avec les 4 onglets, À découvrir en premier et ouvert', async () => {
   const lili = await b.compteConnecte('Lili');
   const res = await b.requete('/', { cookie: lili.cookie });
   assert.equal(res.status, 200);
   const html = await res.text();
   const onglets = [...html.matchAll(/<a[^>]*data-onglet="([^"]+)"[^>]*>/g)].map((m) => m[1]);
-  assert.deepEqual(onglets, ['decouvrir', 'chercher', 'mes-livres']);
+  assert.deepEqual(onglets, ['decouvrir', 'nouveautes', 'chercher', 'mes-livres']);
   const rayons = [...html.matchAll(/<a[^>]*data-rayon="([^"]+)"[^>]*>/g)].map((m) => m[1]);
   assert.deepEqual(rayons, ['liste', 'lus', 'liseuse']);
-  for (const libelle of ['À découvrir', 'Chercher', 'Mes livres', 'Ma liste', 'Déjà lus', 'Ma liseuse']) assert.ok(html.includes(libelle), libelle);
+  for (const libelle of ['À découvrir', 'Nouveautés', 'Chercher', 'Mes livres', 'Ma liste', 'Déjà lus', 'Ma liseuse']) assert.ok(html.includes(libelle), libelle);
   assert.match(html, /<a[^>]*data-onglet="decouvrir"[^>]*aria-current="page"/);
 });
 

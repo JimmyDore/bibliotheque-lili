@@ -3,13 +3,14 @@
 //                                         de sa bibliothèque qui correspondent sortent en tête
 //   GET /api/chercher?titre=…&auteur=…    un livre précis (utilisé par l'import)
 //   GET /api/chercher?auteur=…            tout ce que les sources connaissent d'un auteur
-//   GET /api/livres/:id                   fiche
+//   GET /api/livres/:id                   fiche, avec `auteurSuivi`
 // Chaque livre renvoyé porte `etat`, l'état du compte connecté (serveur/etat-compte.mjs).
 //   GET /api/livres/:id/couverture        image téléchargée une fois, ou couverture dessinée
 import { Hono } from 'hono';
 import { rangerLivres, deSaBibliotheque, resumeListe, fiche, livreParId, adressesCouverture, couvertureEnregistree, enregistrerCouverture } from './livres.mjs';
 import { couvertureDessinee } from './couverture-dessinee.mjs';
 import { avecEtat } from './etat-compte.mjs';
+import { estSuivi } from './suivis.mjs';
 
 const MAX_RESULTATS = 30;
 
@@ -59,7 +60,9 @@ export function routesLivres({ db, maintenant, catalogue }) {
   app.get('/:id', (c) => {
     const id = idDe(c);
     const f = id && fiche(db, id);
-    return f ? c.json(avecEtat(db, c.get('compte').id, [f])[0]) : c.json({ erreur: 'Livre introuvable' }, 404);
+    if (!f) return c.json({ erreur: 'Livre introuvable' }, 404);
+    const compteId = c.get('compte').id;
+    return c.json({ ...avecEtat(db, compteId, [f])[0], auteurSuivi: estSuivi(db, compteId, f.auteur) });
   });
 
   app.get('/:id/couverture', async (c) => {

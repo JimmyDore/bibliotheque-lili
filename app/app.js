@@ -1,7 +1,7 @@
-// Navigation par l'ancre de l'adresse. Trois onglets : À découvrir (par défaut),
-// Chercher et Mes livres, qui a trois rayons : #liste, #lus et #liseuse.
+// Navigation par l'ancre de l'adresse. Quatre onglets : À découvrir (par défaut),
+// Nouveautés, Chercher et Mes livres, qui a trois rayons : #liste, #lus et #liseuse.
 const RAYONS = ['liste', 'lus', 'liseuse'];
-const PANNEAUX = ['decouvrir', 'chercher', ...RAYONS];
+const PANNEAUX = ['decouvrir', 'nouveautes', 'chercher', ...RAYONS];
 const PAR_DEFAUT = 'decouvrir';
 
 function marquer(liens, cle, actif) {
