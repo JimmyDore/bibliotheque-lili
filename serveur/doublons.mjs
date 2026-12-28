@@ -53,6 +53,7 @@ const ROMANS = /\b(romans?|fiction|policier|suspense|mysteres?|detectives?|roman
 
 export function estHorsRoman({ titre, editions = [] }) {
   if (HORS_ROMAN.test(normaliser(titre))) return true;
-  const genres = editions.flatMap((e) => e.infos?.genres ?? []).map(normaliser);
+  // Seulement les genres d'Apple : Google range des romans en « Social Science ».
+  const genres = editions.filter((e) => e.source === 'apple').flatMap((e) => e.infos?.genres ?? []).map(normaliser);
   return genres.some((g) => ESSAIS.test(g)) && !genres.some((g) => ROMANS.test(g));
 }

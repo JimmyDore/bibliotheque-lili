@@ -49,14 +49,17 @@ test('nouveautés : à paraître puis sortis depuis un an, des seuls auteurs sui
   ranger('Pour les petits', 'Anne Auteur', { date: '2026-05-05', jeunesse: true });
   ranger('Coffret Anne Auteur', 'Anne Auteur', { date: '2026-05-05' });
   ranger('Le désir', 'Anne Auteur', { date: '2026-05-05', infos: { date: '2026-05-05', genres: ['Psychologie', 'Santé et bien-être'] } });
+  // Google range un roman en « Social Science », et la BnF le date de l'année seule, avec un numéro.
+  ranger('Les chemins, 2', 'Anne Auteur', { date: '2026', source: 'bnf', resume: null });
+  ranger('Les chemins', 'Anne Auteur', { source: 'google', date: '2026-05-06', infos: { date: '2026-05-06', genres: ['Social Science'] } });
   ranger('Anne & Lise', 'Anne Auteur', { date: '2025-06-01' });
   ranger('Anne et Lise', 'Anne Auteur', { date: '2026-06-01' });
   ranger('In English', 'Anne Auteur', { date: '2026-05-05', langue: 'eng' });
   ranger('D’un autre', 'Paul Autre', { date: '2026-05-05' });
   const { corps } = await appeler('GET', '/api/nouveautes');
   assert.deepEqual(corps.aParaitre.map((l) => l.titre), ['Bientôt', 'Plus tard']);
-  assert.deepEqual(corps.sortis.map((l) => l.titre), ['En été', 'En hiver', 'Cette année']);
-  assert.deepEqual(corps.sortis.map((l) => l.parution.precise), [true, true, false]);
+  assert.deepEqual(corps.sortis.map((l) => l.titre), ['En été', 'Les chemins', 'En hiver', 'Cette année']);
+  assert.deepEqual(corps.sortis.map((l) => l.parution.precise), [true, true, true, false]);
   assert.deepEqual(corps.auteurs, ['Anne Auteur']);
   assert.equal(corps.sortis[0].resume, 'Un résumé.');
   assert.ok('liste' in corps.sortis[0].etat);
