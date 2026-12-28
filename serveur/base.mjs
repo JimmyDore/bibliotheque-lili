@@ -69,7 +69,7 @@ CREATE TABLE IF NOT EXISTS couvertures (
 );
 
 -- Une envie : un livre de Ma liste d'un compte, avec son statut
--- (a-chercher, trouve, telecharge, introuvable ; voir serveur/envies.mjs).
+-- (a-chercher, telecharge, introuvable ; voir serveur/envies.mjs).
 CREATE TABLE IF NOT EXISTS envies (
   compte_id INTEGER NOT NULL REFERENCES comptes(id) ON DELETE CASCADE,
   livre_id  INTEGER NOT NULL REFERENCES livres(id) ON DELETE CASCADE,
@@ -267,6 +267,19 @@ function ajouterConsigne(db) {
   }
 }
 
+/**
+ * Le statut « trouvé » n'existe plus : ces livres sont « à chercher ». Et un
+ * livre « téléchargé » est sur la liseuse. Sans effet une fois fait.
+ */
+function accorderLesStatuts(db) {
+  db.exec(`
+    UPDATE envies SET statut = 'a-chercher' WHERE statut = 'trouve';
+    INSERT OR IGNORE INTO liseuse (compte_id, livre_id, ajoute_le)
+      SELECT compte_id, livre_id, ajoute_le FROM envies e WHERE statut = 'telecharge'
+        AND NOT EXISTS (SELECT 1 FROM lectures x WHERE x.compte_id = e.compte_id AND x.livre_id = e.livre_id);
+  `);
+}
+
 /** @param {string} chemin fichier de la base, ou ':memory:' pour les tests */
 export function ouvrirBase(chemin) {
   const db = new DatabaseSync(chemin);
@@ -279,5 +292,6 @@ export function ouvrirBase(chemin) {
   db.exec(SCHEMA);
   migrerLeTri(db);
   ajouterConsigne(db);
+  accorderLesStatuts(db);
   return db;
 }

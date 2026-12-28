@@ -32,7 +32,7 @@ export const ajouter = (livre) => changer(livre, () => api(`/api/liste/${livre.i
 const choisirStatut = (livre, statut) => changer(livre, () => api(`/api/liste/${livre.id}`, { method: 'PUT', corps: { statut } }));
 const retirer = (livre) => changer(livre, () => api(`/api/liste/${livre.id}`, { method: 'DELETE' }));
 
-// Feuille de statut : quatre gros boutons, « Retirer » et « Annuler ».
+// Feuille de statut : trois gros boutons, « Retirer » et « Annuler ».
 function ouvrirFeuille(livre) {
   livreFeuille = livre;
   feuille.querySelector('[data-feuille-livre]').textContent = livre.titre;

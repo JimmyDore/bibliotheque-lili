@@ -55,6 +55,40 @@ test('un livre de la liseuse ajouté à Ma liste y est « téléchargé », et r
   assert.deepEqual([corps.etat.liste.statut, corps.etat.liseuse], ['telecharge', true]);
 });
 
+test('« Téléchargé » et la liseuse vont ensemble, dans les deux sens', async () => {
+  const { appeler, ids } = await bancLiseuse();
+  const id = ids['Acqua alta'];
+  const statut = async (s) => (await appeler('PUT', `/api/liste/${id}`, { statut: s })).corps.etat;
+  assert.equal((await statut('a-chercher')).liseuse, false);
+  assert.equal((await statut('telecharge')).liseuse, true);
+  const { etat } = (await appeler('DELETE', `/api/liseuse/${id}`)).corps;
+  assert.deepEqual([etat.liseuse, etat.liste.statut], [false, 'a-chercher']);
+  // Lu par erreur : « Pas encore lu » le rend à la liseuse.
+  await appeler('PUT', `/api/lus/${id}`);
+  const rendu = (await appeler('POST', `/api/lus/${id}/pas-encore-lu`)).corps.etat;
+  assert.deepEqual([rendu.liseuse, rendu.liste.statut, rendu.lu], [true, 'telecharge', null]);
+});
+
+test('une base d’avant : « trouvé » redevient « à chercher », « téléchargé » arrive sur la liseuse', () => {
+  const dossier = mkdtempSync(join(tmpdir(), 'statuts-'));
+  try {
+    const chemin = join(dossier, 'b.db');
+    const avant = ouvrirBase(chemin);
+    avant.exec(`
+      INSERT INTO comptes (id, prenom, hash_code, cree_le) VALUES (1, 'Lili', 'x', '');
+      INSERT INTO livres (id, cle, titre, cree_le, maj_le) VALUES (1,'1','a','',''), (2,'2','b','','');
+      INSERT INTO envies VALUES (1, 1, 'trouve', '', ''), (1, 2, 'telecharge', '2026-12-26', '');
+    `);
+    avant.close();
+    const db = ouvrirBase(chemin);
+    assert.deepEqual(db.prepare('SELECT statut FROM envies ORDER BY livre_id').all().map((l) => l.statut), ['a-chercher', 'telecharge']);
+    assert.deepEqual(db.prepare('SELECT livre_id FROM liseuse').all().map((l) => l.livre_id), [2]);
+    db.close();
+  } finally {
+    rmSync(dossier, { recursive: true });
+  }
+});
+
 test('la liseuse ne dit rien des goûts du compte', async () => {
   const { b, lili } = await bancLiseuse();
   const profil = profilDuCompte(b.db, lili.id);

@@ -2,7 +2,7 @@
 // l'import des noms de fichiers. Ils ne sont pas lus : ils ne disent rien des
 // goûts du compte et ne sont pas suggérés, mais l'app rappelle qu'il les a déjà.
 // Un livre lu quitte la liseuse (serveur/lectures.mjs) ; un livre peut y être
-// et figurer aussi dans Ma liste.
+// et figurer aussi dans Ma liste, où il est alors « téléchargé » (serveur/envies.mjs).
 
 /** Pose un livre sur la liseuse du compte, sauf s'il l'a déjà lu. */
 export const poserSurLaLiseuse = (db, compteId, livreId, quand) =>
@@ -16,6 +16,12 @@ export const poserSurLaLiseuse = (db, compteId, livreId, quand) =>
 
 export const retirerDeLaLiseuse = (db, compteId, livreId) =>
   db.prepare('DELETE FROM liseuse WHERE compte_id = ? AND livre_id = ?').run(compteId, livreId).changes > 0;
+
+/** « Plus sur ma liseuse » : le livre la quitte, et redevient « à chercher » s'il est dans Ma liste. */
+export function plusSurLaLiseuse(db, compteId, livreId, quand) {
+  retirerDeLaLiseuse(db, compteId, livreId);
+  db.prepare("UPDATE envies SET statut = 'a-chercher', maj_le = ? WHERE compte_id = ? AND livre_id = ? AND statut = 'telecharge'").run(quand, compteId, livreId);
+}
 
 /** Ceux de ces livres qui sont sur la liseuse du compte : Set de livre_id. */
 export function surLaLiseuse(db, compteId, livreIds) {

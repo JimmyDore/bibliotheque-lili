@@ -141,7 +141,7 @@ Côté HTTP : `GET /api/chercher?q=…` (les livres de sa bibliothèque qui corr
 
 Chaque livre renvoyé (recherche, fiche, Ma liste, Déjà lus) porte `etat`, l'état du compte connecté : `{ liste: { statut, ajoute_le } | null, lu: { avis, mot, ajoute_le } | null, liseuse: true | false, reaction: "tente" | "pas-pour-moi" | null }`. `avecEtat(db, compteId, livres)` (serveur/etat-compte.mjs) le calcule pour une liste de livres en une requête ; une nouvelle notion du compte s'y ajoute comme une clé de plus. Côté front, `texteEtat(etat)` (app/etat.js) le dit en mots (« Déjà lu ✓ · ❤️ », « Dans ma liste · trouvé »).
 
-Ma liste : `GET /api/liste` (rangée par statut, « à chercher » d'abord, puis du plus récent au plus ancien) ; `PUT /api/liste/:id` ajoute le livre « à chercher » sans toucher au statut s'il y est déjà, ou change son statut avec `{ "statut": "a-chercher" | "trouve" | "telecharge" | "introuvable" }` ; `DELETE /api/liste/:id` le retire. PUT et DELETE rendent `{ id, etat }`.
+Ma liste : `GET /api/liste` (rangée par statut, « à chercher » d'abord, puis du plus récent au plus ancien) ; `PUT /api/liste/:id` ajoute le livre « à chercher » sans toucher au statut s'il y est déjà, ou change son statut avec `{ "statut": "a-chercher" | "telecharge" | "introuvable" }` ; « Téléchargé » pose le livre sur la liseuse, un autre statut l'en retire. `DELETE /api/liste/:id` le retire de la liste. PUT et DELETE rendent `{ id, etat }`.
 
 Le front a quatre onglets : À découvrir, Nouveautés, Chercher et Mes livres, qui réunit trois rayons (`#liste`, `#lus`, `#liseuse`, app/app.js).
 
@@ -152,7 +152,7 @@ Déjà lus : une lecture a un avis (`aime`, `bof` ou `null` pour non noté), un 
 
 Ma liseuse (serveur/liseuse.mjs, app/liseuse.js) : les livres téléchargés que l'import a trouvés sur la liseuse. Ils ne sont pas lus : ils ne pèsent pas dans le profil et ne sont pas suggérés, mais chaque livre dit « Déjà sur ta liseuse ».
 - `GET /api/liseuse` : les livres, par auteur puis dans l'ordre des tomes ; l'écran les replie par auteur.
-- `DELETE /api/liseuse/:id` : « Plus sur ma liseuse ». « Je l'ai lu » retire aussi le livre de la liseuse. Ajouté à Ma liste, un livre de la liseuse y arrive « téléchargé ».
+- `DELETE /api/liseuse/:id` : « Plus sur ma liseuse » ; dans Ma liste, le livre redevient « à chercher ». « Je l'ai lu » retire aussi le livre de la liseuse. Ajouté à Ma liste, un livre de la liseuse y arrive « téléchargé ».
 
 Une base d'avant la liseuse est convertie à l'ouverture (`migrerLeTri`, serveur/base.mjs) : ses lectures « à trier », sans avis ni petit mot, passent sur la liseuse.
 

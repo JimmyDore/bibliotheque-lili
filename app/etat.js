@@ -5,7 +5,6 @@ import { signalerReseau } from './hors-ligne.js';
 
 export const STATUTS = [
   { code: 'a-chercher', libelle: 'À chercher', icone: 'loupe' },
-  { code: 'trouve', libelle: 'Trouvé', icone: 'coche' },
   { code: 'telecharge', libelle: 'Téléchargé', icone: 'telecharger' },
   { code: 'introuvable', libelle: 'Introuvable', icone: 'absent' },
 ];

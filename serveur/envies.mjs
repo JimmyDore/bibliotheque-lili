@@ -1,10 +1,13 @@
 // Envies : les livres de Ma liste d'un compte, chacun avec un statut.
 // Toutes les fonctions prennent le compte : un compte ne touche jamais aux
 // envies d'un autre.
-import { surLaLiseuse } from './liseuse.mjs';
+//
+// « Téléchargé » veut dire « sur la liseuse » : choisir ce statut y pose le livre
+// (serveur/liseuse.mjs), en choisir un autre l'en retire.
+import { poserSurLaLiseuse, retirerDeLaLiseuse, surLaLiseuse } from './liseuse.mjs';
 
 /** Les statuts, dans l'ordre où Ma liste les range (« à chercher » d'abord). */
-export const STATUTS = ['a-chercher', 'trouve', 'telecharge', 'introuvable'];
+export const STATUTS = ['a-chercher', 'telecharge', 'introuvable'];
 export const STATUT_PAR_DEFAUT = 'a-chercher';
 
 /**
@@ -20,6 +23,8 @@ export function mettreEnvie(db, compteId, livreId, statut, quand) {
        statut = coalesce(?, statut),
        maj_le = CASE WHEN ? IS NULL THEN maj_le ELSE excluded.maj_le END`,
   ).run(compteId, livreId, statut ?? parDefaut, quand, quand, statut ?? null, statut ?? null);
+  if (statut === 'telecharge') poserSurLaLiseuse(db, compteId, livreId, quand);
+  else if (statut) retirerDeLaLiseuse(db, compteId, livreId);
 }
 
 /** Retire un livre de la liste du compte ; rend vrai s'il y était. */

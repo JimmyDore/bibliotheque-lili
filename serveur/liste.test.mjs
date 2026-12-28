@@ -43,14 +43,14 @@ test('un livre ajouté depuis sa fiche arrive dans Ma liste « à chercher », s
   assert.equal(liste.livres[0].couverture, `/api/livres/${livre.id}/couverture`);
 });
 
-test('les 4 statuts se choisissent, et Ma liste range « à chercher » en premier', async () => {
+test('les 3 statuts se choisissent, et Ma liste range « à chercher » en premier', async () => {
   const { b, livres, ajouter, statut, maListe } = await bancListe();
   const [a, c, d, e] = livres;
   for (const l of [a, c, d, e]) {
     assert.equal((await ajouter(l.id)).status, 200);
     b.avancer(60_000);
   }
-  for (const [livre, s] of [[a, 'introuvable'], [c, 'telecharge'], [e, 'trouve']]) {
+  for (const [livre, s] of [[a, 'introuvable'], [c, 'telecharge']]) {
     const res = await statut(livre.id, s);
     assert.equal(res.status, 200);
     assert.equal((await res.json()).etat.liste.statut, s);
@@ -60,17 +60,17 @@ test('les 4 statuts se choisissent, et Ma liste range « à chercher » en premi
   const liste = await maListe();
   assert.deepEqual(
     liste.livres.map((l) => [l.id, l.etat.liste.statut]),
-    [[d.id, 'a-chercher'], [e.id, 'trouve'], [c.id, 'telecharge'], [a.id, 'introuvable']],
+    [[e.id, 'a-chercher'], [d.id, 'a-chercher'], [c.id, 'telecharge'], [a.id, 'introuvable']],
   );
   // Et l'on revient à « à chercher » ; dans un statut, le dernier ajouté passe devant.
   await statut(a.id, 'a-chercher');
-  assert.deepEqual((await maListe()).livres.slice(0, 2).map((l) => [l.id, l.etat.liste.statut]), [[d.id, 'a-chercher'], [a.id, 'a-chercher']]);
+  assert.deepEqual((await maListe()).livres.slice(0, 3).map((l) => [l.id, l.etat.liste.statut]), [[e.id, 'a-chercher'], [d.id, 'a-chercher'], [a.id, 'a-chercher']]);
 });
 
 test('un statut inconnu est refusé, un livre inconnu aussi', async () => {
   const { livres, ajouter, statut, maListe } = await bancListe();
   await ajouter(livres[0].id);
-  assert.equal((await statut(livres[0].id, 'lu')).status, 400);
+  for (const s of ['lu', 'trouve']) assert.equal((await statut(livres[0].id, s)).status, 400);
   assert.equal((await ajouter(99999)).status, 404);
   assert.equal((await ajouter('abc')).status, 404);
   assert.deepEqual((await maListe()).livres.map((l) => l.etat.liste.statut), ['a-chercher']);
@@ -91,14 +91,14 @@ test('un compte ne voit ni ne touche jamais la liste d’un autre', async () => 
   const { b, livres, lire, ajouter, statut, retirer, maListe } = await bancListe();
   const autre = await b.compteConnecte('Jimmy');
   await ajouter(livres[0].id);
-  await statut(livres[0].id, 'trouve');
+  await statut(livres[0].id, 'telecharge');
   assert.deepEqual((await maListe(autre.cookie)).livres, []);
   assert.equal((await lire(`/api/livres/${livres[0].id}`, autre.cookie)).etat.liste, null);
   // Ce que fait l'autre compte reste chez lui.
   await ajouter(livres[0].id, autre.cookie);
   await statut(livres[0].id, 'introuvable', autre.cookie);
   await retirer(livres[0].id, autre.cookie);
-  assert.deepEqual((await maListe()).livres.map((l) => [l.id, l.etat.liste.statut]), [[livres[0].id, 'trouve']]);
+  assert.deepEqual((await maListe()).livres.map((l) => [l.id, l.etat.liste.statut]), [[livres[0].id, 'telecharge']]);
   // Sans cookie, rien.
   for (const [chemin, method] of [['/api/liste', 'GET'], [`/api/liste/${livres[0].id}`, 'PUT'], [`/api/liste/${livres[0].id}`, 'DELETE']]) {
     assert.equal((await b.requete(chemin, { method, accept: 'application/json' })).status, 401, `${method} ${chemin}`);

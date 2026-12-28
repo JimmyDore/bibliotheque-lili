@@ -245,8 +245,8 @@ test('« Ça me tente » met le livre dans Ma liste et renforce son auteur', asy
   assert.equal(etat.liste.statut, 'a-chercher');
   assert.ok((await lili.lire('/api/liste')).livres.some((l) => l.id === grimaldi.id));
   // Un livre déjà dans la liste garde son statut.
-  await lili.appeler(`/api/liste/${grimaldi2.id}`, { method: 'PUT', corps: { statut: 'trouve' } });
-  assert.equal((await (await lili.reagir(grimaldi2.id, 'tente')).json()).etat.liste.statut, 'trouve');
+  await lili.appeler(`/api/liste/${grimaldi2.id}`, { method: 'PUT', corps: { statut: 'introuvable' } });
+  assert.equal((await (await lili.reagir(grimaldi2.id, 'tente')).json()).etat.liste.statut, 'introuvable');
   assert.equal((await lili.reagir(grimaldi.id, 'adore')).status, 400);
   assert.equal((await lili.reagir(999999, 'tente')).status, 404);
 
